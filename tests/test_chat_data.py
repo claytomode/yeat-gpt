@@ -45,7 +45,7 @@ def test_built_templates_are_not_a_tiny_canned_set():
 
 def test_local_rewrite_is_chat_not_bars():
     bars = ["the blue lamp hums on the desk tonight"]
-    text = local_rewrite_reply(bars, "Desk Lamp", random.Random(1))
+    text = local_rewrite_reply(bars, "Desk Lamp", random.Random(1), user="how was your night")
     assert text.startswith(("I ", "Yeah "))
     assert bars[0] not in text
     rows = build_local_rewrite_rows(

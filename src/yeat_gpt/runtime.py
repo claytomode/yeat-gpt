@@ -16,6 +16,7 @@ from yeat_gpt.config import (
 )
 from yeat_gpt.eval_score import (
     CHAT_CATEGORIES,
+    clean_reply,
     load_corpus_lines,
     score_reply,
     summarize_spelling,
@@ -117,7 +118,7 @@ def reply_for_turn(user: str, history: list[dict], backend) -> str:
     bars = maybe_bars_reply(user)
     if bars:
         return bars
-    return backend(history)
+    return clean_reply(backend(history))
 
 
 def chat_loop(model: str | None = None, *, backend=None) -> None:

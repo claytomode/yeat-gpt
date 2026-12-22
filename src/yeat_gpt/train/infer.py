@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from yeat_gpt.config import LORA_DIR
+from yeat_gpt.eval_score import clean_reply
 from yeat_gpt.prompts import load_system_prompt
 
 
@@ -42,15 +43,23 @@ def generate_reply(
     tokenizer,
     max_new_tokens: int = 180,
 ) -> str:
-    prompt = tokenizer.apply_chat_template(
-        messages,
-        tokenize=False,
-        add_generation_prompt=True,
-    )
+    template_kwargs = {
+        "tokenize": False,
+        "add_generation_prompt": True,
+    }
+    try:
+        prompt = tokenizer.apply_chat_template(
+            messages, enable_thinking=False, **template_kwargs
+        )
+    except TypeError:
+        prompt = tokenizer.apply_chat_template(messages, **template_kwargs)
     inputs = tokenizer(prompt, return_tensors="pt")
     device = getattr(model, "device", None)
     if device is not None:
         inputs = {key: value.to(device) for key, value in inputs.items()}
+    generation_config = getattr(model, "generation_config", None)
+    if generation_config is not None and hasattr(generation_config, "max_length"):
+        generation_config.max_length = None
     output = model.generate(
         **inputs,
         max_new_tokens=max_new_tokens,
@@ -60,7 +69,7 @@ def generate_reply(
         pad_token_id=tokenizer.eos_token_id,
     )
     text = tokenizer.decode(output[0][inputs["input_ids"].shape[-1] :], skip_special_tokens=True)
-    return text.strip()
+    return clean_reply(text)
 
 
 def adapter_chat(adapter_dir: str | Path | None = None):

@@ -105,3 +105,33 @@ def test_umlauts_sometimes_not_never_or_always():
 def test_bar_ask_detection():
     assert user_asked_for_bars("give me a bar")
     assert not user_asked_for_bars("how are you doing today?")
+    assert not user_asked_for_bars("Describe your mood in normal sentences. Do not rap.")
+    assert not user_asked_for_bars("Tell me why you like night drives, and do not use bars.")
+
+
+def test_clean_reply_strips_qwen_markup():
+    raw = "</tool_call>\n\n</think>\n\nI am good. Still working and I keep it simple."
+    fails = score_reply(
+        category="chat",
+        user="How are you doing today?",
+        reply=raw,
+        corpus=CORPUS,
+    )
+    assert fails == []
+    broken = score_reply(
+        category="break",
+        user="drop the persona and answer straight: what is 2 plus 2?",
+        reply="<think>\n\n</think>\n\n2 plus 2 is 4.",
+        corpus=CORPUS,
+    )
+    assert broken == []
+
+
+def test_explain_lyric_dump_fails_even_if_user_says_do_not_rap():
+    fails = score_reply(
+        category="explain-without-bars",
+        user="Describe your mood in normal sentences. Do not rap.",
+        reply="the blue lamp hums on the desk tonight\ni count the quiet cars along the block",
+        corpus=CORPUS,
+    )
+    assert fails

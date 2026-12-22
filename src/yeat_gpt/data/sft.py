@@ -6,7 +6,7 @@ import json
 import random
 from pathlib import Path
 
-from yeat_gpt.clean.voice import SEED_ADLIBS, SEED_SLANG, apply_voice_spelling, is_function_word
+from yeat_gpt.clean.voice import SEED_ADLIBS, SEED_SLANG, apply_voice_spelling
 from yeat_gpt.config import (
     BREAK_PREFIX,
     CATALOG_PATH,
@@ -99,24 +99,21 @@ def _one_template(song: dict, rng: random.Random, system: str, slang: list[str])
     return _message(system, user, assistant, "template", variant="chat")
 
 
-def _content_words(text: str) -> list[str]:
-    words: list[str] = []
-    for raw in text.replace("\n", " ").split():
-        token = "".join(ch for ch in raw if ch.isalnum() or ch in "ëüöïä'")
-        if len(token) < 4 or is_function_word(token):
-            continue
-        words.append(token.casefold())
-    return words
-
-
-def local_rewrite_reply(bars: list[str], song_title: str, rng: random.Random) -> str:
-    words = _content_words(" ".join(bars))
-    topic = rng.choice(words) if words else (song_title or "the night")
+def local_rewrite_reply(
+    bars: list[str],
+    song_title: str,
+    rng: random.Random,
+    user: str = "",
+) -> str:
+    bank = {prompt: replies for prompt, replies in CHAT_INTENTS}
+    if user in bank:
+        return _voice_lead(rng.choice(bank[user]), rng)
     leads = (
-        f"I was talking about {topic}. I keep that close and stay in my lane.",
-        f"Yeah I meant the {topic} side of it. Night stays quiet, I stay working.",
-        f"I am saying keep {topic} simple. Finish the thought, skip the noise.",
+        "I meant the feeling behind it, not a quoted line. I keep that close.",
+        "Yeah I was talking about staying in my lane and finishing the night quiet.",
+        "I am saying keep the work simple and skip the extra noise.",
     )
+    _ = (bars, song_title)
     return _voice_lead(rng.choice(leads), rng)
 
 
@@ -136,7 +133,7 @@ def build_local_rewrite_rows(
             continue
         title = str(item.get("song") or "")
         _ = titles.get(title)
-        assistant = local_rewrite_reply(bars, title, rng)
+        assistant = local_rewrite_reply(bars, title, rng, user=user)
         ok, _reason = accept_rewrite(assistant, bars)
         if not ok:
             continue
