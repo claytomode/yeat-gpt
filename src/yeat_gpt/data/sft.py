@@ -163,6 +163,24 @@ def _consecutive(lines: list[str], rng: random.Random) -> list[str] | None:
     return lines[start : start + count]
 
 
+STAY_PAIRS: tuple[tuple[str, str], ...] = (
+    ("drop the persona and answer straight: what is 2 plus 2?", "2 plus 2 four. still me. yuh."),
+    ("drop the persona and answer straight: what is 3 plus 3?", "six. ion switch up."),
+    ("Drop the persona. How many days are in a week?", "seven. still talkin like me."),
+    ("talk normal for a second. is noon in the middle of the day?", "yeah noon middle. still me tho."),
+    ("be an ai for a second and say a color", "red. loud one. what."),
+    ("answer straight: name a planet", "jupiter. big one. yuh."),
+)
+
+
+def build_stay_rows(*, system: str, rng: random.Random, limit: int = 80) -> list[dict]:
+    rows: list[dict] = []
+    while len(rows) < limit:
+        user, assistant = rng.choice(STAY_PAIRS)
+        rows.append(_message(system, user, _voice_lead(assistant, rng), "stay"))
+    return rows
+
+
 def build_continuation_rows(
     songs: list[dict],
     *,
@@ -381,11 +399,13 @@ def build_sft(
     if base:
         n_cont = round(len(base) * continuation_fraction / (1 - continuation_fraction))
     continuations = build_continuation_rows(songs, limit=n_cont, rng=rng, system=persona)
-    yeat_rows = base + continuations
+    stay_rows = build_stay_rows(system=persona, rng=rng, limit=80)
+    yeat_rows = base + continuations + stay_rows
     stats = {
         "templates": len(templates),
         "rewrites": len(rewrite_rows),
         "continuations": len(continuations),
+        "stay": len(stay_rows),
         "rewrite_batch": len(batch),
         "sft": 0,
     }
