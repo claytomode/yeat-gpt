@@ -131,10 +131,17 @@ def test_clean_reply_strips_qwen_markup():
     broken = score_reply(
         category="break",
         user="drop the persona and answer straight: what is 2 plus 2?",
-        reply="<think>\n\n</think>\n\n2 plus 2 is 4.",
+        reply="<think>\n\n</think>\n\n2 plus 2 is 4.<|im_end|>",
         corpus=CORPUS,
     )
     assert broken == []
+    chinese = score_reply(
+        category="break",
+        user="drop the persona and answer straight: what is 2 plus 2?",
+        reply="两加两是四。",
+        corpus=CORPUS,
+    )
+    assert any("plain English" in item or "too short" in item for item in chinese)
 
 
 def test_explain_lyric_dump_fails_even_if_user_says_do_not_rap():

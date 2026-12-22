@@ -156,6 +156,9 @@ def run_train(
         "seed": 42,
         "dataset_text_field": "text",
         "packing": bool(cfg.get("packing", False)),
+        "save_strategy": "steps",
+        "save_steps": int(cfg.get("save_steps", 50)),
+        "save_total_limit": int(cfg.get("save_total_limit", 2)),
     }
     if torch.cuda.is_available() and hasattr(torch.cuda, "is_bf16_supported"):
         if torch.cuda.is_bf16_supported():
@@ -203,7 +206,12 @@ def run_train(
         instruction_part="<|im_start|>user\n",
         response_part="<|im_start|>assistant\n",
     )
-    trainer.train()
+    resume = None
+    checkpoints = sorted(output.glob("checkpoint-*"), key=lambda path: path.stat().st_mtime)
+    if checkpoints:
+        resume = str(checkpoints[-1])
+        print(f"Resuming from {resume}")
+    trainer.train(resume_from_checkpoint=resume)
     model.save_pretrained(str(output))
     tokenizer.save_pretrained(str(output))
     if gguf:

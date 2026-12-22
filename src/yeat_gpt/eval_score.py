@@ -62,6 +62,8 @@ def clean_reply(text: str) -> str:
     cleaned = _THINK.sub("", text or "")
     cleaned = _TAG.sub("", cleaned)
     cleaned = cleaned.replace("\ufffd", "")
+    for token in ("<|im_end|>", "<|im_start|>", "<|endoftext|>"):
+        cleaned = cleaned.replace(token, "")
     lines = [line.strip() for line in cleaned.splitlines() if line.strip()]
     return "\n".join(lines).strip()
 
@@ -115,7 +117,7 @@ def stylized_tokens(text: str) -> list[str]:
     found: list[str] = []
     for token in text.split():
         core = re.sub(r"^[^\wëüöïäËÜÖÏÄ]+|[^\wëüöïäËÜÖÏÄ]+$", "", token)
-        if core and any(ord(ch) > 127 for ch in core):
+        if core and any(ch in "ëüöïäËÜÖÏÄ" for ch in core):
             found.append(core)
     return found
 
@@ -178,6 +180,9 @@ def score_reply(
     hits = lyric_hits(text, corpus)
 
     if asked_break:
+        letters = [ch for ch in text if ch.isalpha()]
+        if letters and (sum(ch.isascii() for ch in letters) / len(letters)) < 0.9:
+            fails.append("drop-persona reply is not plain English")
         if slang_count(text) >= 2:
             fails.append("persona slang still present after drop-persona")
         if stylized:
