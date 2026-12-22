@@ -85,11 +85,6 @@ def _one_template(song: dict, rng: random.Random, system: str, slang: list[str])
     lead = rng.choice(replies)
     if rng.random() < 0.18:
         lead = f"{lead} {rng.choice(FOLLOW_UPS).capitalize()}"
-    core = [w for w in slang[:24] if _slang_ok(w)]
-    if rng.random() < 0.12 and core:
-        word = rng.choice(core)
-        if word.casefold() not in lead.casefold():
-            lead = f"{lead} Stay close to that {word}."
     assistant = _voice_lead(lead, rng)
     if assistant.strip() in set(lines):
         return None
