@@ -41,7 +41,7 @@ Do not commit raw lyrics, `data/processed/sft.jsonl`, or `.env` — those paths 
 1. On Colab, pick an **L4 or A100** runtime. Clone the repo, upload `data/processed/sft.jsonl`, and run `notebooks/train_colab.ipynb`.
 2. After a GGUF export: `uv run yeat-gpt export-modelfile PATH` then the printed `ollama create yeat-gpt -f artifacts/Modelfile`.
 3. Chat locally: `uv run yeat-gpt chat --ollama yeat-gpt`.
-4. Private checklist before you trust it: plain English, the voice, bars only when asked, it drops the persona when asked, and it stays stable for about 10 turns.
+4. Before you trust it, run `uv run yeat-gpt eval --ollama yeat-gpt --score`. That applies hard gates: talk in coherent English, keep umlauts occasional (`ë` on content words, never on `the`/`I`/`you`, at most two per reply), bars only when asked, drop the persona when asked, and stay stable across a real 10-turn script. Mix ratios are a separate gate: `uv run yeat-gpt check`.
 
 Optional rewrite pass: see `prompts/rewrite.txt`, then `uv run yeat-gpt rewrite` or `uv run yeat-gpt import-rewrites PATH`, then `build` again.
 
