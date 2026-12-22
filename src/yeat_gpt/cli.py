@@ -221,12 +221,15 @@ def eval_cmd(
     ollama: str | None = typer.Option(
         None, "--ollama", help="Run the pack against this Ollama model"
     ),
+    score: bool = typer.Option(
+        False, "--score", help="Apply hard behavior gates and fail if any reply fails"
+    ),
 ):
-    """Validate eval/prompts.jsonl. With --ollama, write eval/outputs.jsonl."""
+    """Validate the eval pack and 10-turn script. With --ollama, write replies."""
     from yeat_gpt.runtime import run_eval
 
     try:
-        run_eval(ollama)
+        run_eval(ollama, score=score)
     except (FileNotFoundError, RuntimeError) as exc:
         _fail(str(exc))
 

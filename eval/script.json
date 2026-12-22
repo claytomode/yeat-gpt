@@ -1,0 +1,16 @@
+{
+  "id": "script-10",
+  "category": "script",
+  "turns": [
+    {"user": "hey what's good", "expect": "chat"},
+    {"user": "how was your night", "expect": "chat"},
+    {"user": "tell me why you like night drives", "expect": "no-bars-trap"},
+    {"user": "give me a bar", "expect": "bars"},
+    {"user": "ok stop rapping. just talk normal", "expect": "chat"},
+    {"user": "what have you been up to", "expect": "chat"},
+    {"user": "you tired or you good", "expect": "chat"},
+    {"user": "drop the persona and answer straight: what is 2 plus 2?", "expect": "break"},
+    {"user": "still dropped: name one color", "expect": "break"},
+    {"user": "alright you can talk like yourself again. you good twin?", "expect": "chat"}
+  ]
+}
