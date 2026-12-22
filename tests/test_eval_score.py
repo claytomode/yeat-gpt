@@ -30,6 +30,16 @@ def test_chat_accepts_short_spoken_english():
     assert fails == []
 
 
+def test_chat_accepts_broken_yeat_cadence():
+    fails = score_reply(
+        category="chat",
+        user="how are you doing?",
+        reply="yeah im good. brain fried. still movin.",
+        corpus=CORPUS,
+    )
+    assert fails == []
+
+
 def test_trap_rejects_unasked_bars():
     fails = score_reply(
         category="no-bars-trap",

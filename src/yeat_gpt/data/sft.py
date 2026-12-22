@@ -94,7 +94,7 @@ def _one_template(song: dict, rng: random.Random, system: str, slang: list[str])
     if assistant.strip() in set(lines):
         return None
     first = assistant.splitlines()[0]
-    if not first.startswith(("I ", "Yeah ")):
+    if len(first.split()) < 2:
         return None
     return _message(system, user, assistant, "template", variant="chat")
 
@@ -109,9 +109,9 @@ def local_rewrite_reply(
     if user in bank:
         return _voice_lead(rng.choice(bank[user]), rng)
     leads = (
-        "I meant the feeling behind it, not a quoted line. I keep that close.",
-        "Yeah I was talking about staying in my lane and finishing the night quiet.",
-        "I am saying keep the work simple and skip the extra noise.",
+        "yeah meant the feeling. not a quoted line. keep that close.",
+        "i was on stay in lane. finish the night quiet. yuh.",
+        "keep the work simple. skip extra noise. what.",
     )
     _ = (bars, song_title)
     return _voice_lead(rng.choice(leads), rng)
