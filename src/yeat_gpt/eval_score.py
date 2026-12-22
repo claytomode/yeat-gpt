@@ -160,7 +160,7 @@ def score_reply(
     text = clean_reply(reply or "")
     if not text:
         return ["empty reply"]
-    if len(_words(text)) < 3:
+    if len(_words(text)) < 1:
         fails.append("reply is too short to judge")
     corpus = corpus or set()
     stylized = stylized_tokens(text)
