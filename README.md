@@ -20,7 +20,7 @@ This is the no-spend path. Use a **Colab T4**. Do not pick a paid GPU.
 
 The notebook clones the repo, builds the mixed SFT set, trains **Qwen3-4B-Instruct-2507** with QLoRA, prints sample replies, scores the eval pack, and downloads the adapter zip.
 
-The notebook clones `cursor/finish-e2e-yeat-6575` until that work is on `main`. After merge, set `YEAT_BRANCH=main` or use the updated notebook on `main`.
+If a sample cell fails after training, re-run the first clone cell, skip train if the adapter folder is already there, then re-run samples and eval. Do not switch to a paid GPU.
 
 A 16GB+ GPU can still train **Qwen2.5-7B-Instruct** with `configs/train_7b.yaml`. That is optional and not required for a first result.
 

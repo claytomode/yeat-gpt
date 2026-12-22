@@ -8,8 +8,14 @@ from yeat_gpt.config import LORA_DIR
 from yeat_gpt.prompts import load_system_prompt
 
 
-def load_adapter(adapter_dir: Path | None = None):
-    path = adapter_dir or LORA_DIR
+def adapter_path(adapter_dir: str | Path | None = None) -> Path:
+    if adapter_dir is None:
+        return LORA_DIR
+    return Path(adapter_dir)
+
+
+def load_adapter(adapter_dir: str | Path | None = None):
+    path = adapter_path(adapter_dir)
     if not path.is_dir():
         raise FileNotFoundError(f"Missing adapter directory: {path}")
     try:
@@ -57,7 +63,7 @@ def generate_reply(
     return text.strip()
 
 
-def adapter_chat(adapter_dir: Path | None = None):
+def adapter_chat(adapter_dir: str | Path | None = None):
     model, tokenizer = load_adapter(adapter_dir)
     system = load_system_prompt()
 
