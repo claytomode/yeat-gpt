@@ -3,6 +3,8 @@
 ## Primary path (LRCLIB)
 
 ```text
+uv run yeat-gpt prepare   # scrape, clean, fetch-general, build, check
+# or run the same steps one at a time:
 uv run yeat-gpt scrape    # writes data/raw/lrclib/{id}.json
 uv run yeat-gpt clean     # catalog + dictionary + scope.json
 uv run yeat-gpt fetch-general
