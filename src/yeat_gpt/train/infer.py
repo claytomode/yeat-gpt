@@ -68,7 +68,10 @@ def generate_reply(
         top_p=0.9,
         pad_token_id=tokenizer.eos_token_id,
     )
-    text = tokenizer.decode(output[0][inputs["input_ids"].shape[-1] :], skip_special_tokens=True)
+    text = tokenizer.decode(
+        output[0][inputs["input_ids"].shape[-1] :],
+        skip_special_tokens=False,
+    )
     return clean_reply(text)
 
 

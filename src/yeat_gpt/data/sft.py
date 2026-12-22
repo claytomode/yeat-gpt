@@ -293,6 +293,21 @@ def assess_rows(rows: list[dict], corpus_lines: list[str] | None = None) -> list
                 problems.append(
                     f"template/rewrite assistants that exactly equal corpus lines are {share:.3f}"
                 )
+    stale_markers = (
+        "moving at my own pace",
+        "finish the thought, skip the noise",
+        "night stays quiet, i stay working",
+        "tuned in, moving",
+    )
+    spoken = [
+        assistant_text(row).casefold()
+        for row in rows
+        if row.get("source") in {"template", "rewrite"}
+    ]
+    if any(marker in text for text in spoken for marker in stale_markers):
+        problems.append(
+            "sft mix still has the old polite/rewrite templates; rebuild before training"
+        )
     templates = [row for row in rows if row.get("source") == "template"]
     if len(templates) >= 50:
         unique_assistants = len({assistant_text(row) for row in templates})
