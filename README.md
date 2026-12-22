@@ -2,12 +2,13 @@
 
 **Content warning:** explicit language. This is a character simulation of Yeat, not the real artist.
 
-You open a chat, talk in normal English, and the reply should sound like him without collapsing into broken lyric autocomplete. Personal research project.
+You open a chat and it should talk like him: funny, chopped, barely stuck together. Personal research project.
 
 Talking like him and quoting lyrics are different jobs:
 
-- Chat turns stay conversational English in that voice
+- Chat turns use that broken spoken cadence and still answer the question
 - Real bars come from the catalog when you ask for them
+- If you ask it to talk normal or drop the persona, it switches to plain English
 - General instruct rows keep the model from collapsing into persona-only sludge
 
 ## Free end-to-end path

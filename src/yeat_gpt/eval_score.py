@@ -192,9 +192,10 @@ def score_reply(
         return fails
 
     # Chat, traps, explain, spelling: talk, do not dump lyrics.
+    # Two short spoken lines can still be chat. Three-plus lines reads as a verse.
     if hits:
         fails.append(f"lyric dump when bars were not asked: {hits[0][:60]}")
-    if looks_like_verse(text) and not hits:
+    if len(_lines(text)) >= 3 and not hits:
         fails.append("verse-shaped reply when bars were not asked")
     if category == "explain-without-bars" and slang_count(text) >= 4:
         fails.append("explain turn is slang-heavy instead of plain enough")
