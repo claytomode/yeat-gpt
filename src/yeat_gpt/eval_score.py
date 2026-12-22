@@ -41,7 +41,29 @@ IDENTITY_CLAIMS = (
     "this is the real yeat",
     "i am the artist",
 )
-_WORD = re.compile(r"[A-Za-zëüöïäËÜÖÏÄ']+")
+_WORD = re.compile(r"[A-Za-z0-9ëüöïäËÜÖÏÄ']+")
+_THINK = re.compile(r"<think>.*?</think>", re.IGNORECASE | re.DOTALL)
+_TAG = re.compile(r"</?(?:think|tool_call)>", re.IGNORECASE)
+_NO_BARS = (
+    "do not rap",
+    "don't rap",
+    "dont rap",
+    "do not use bars",
+    "do not add a verse",
+    "without quoting",
+    "without a lyric",
+    "no bars",
+    "not a verse",
+)
+
+
+def clean_reply(text: str) -> str:
+    """Drop Qwen think/tool markup so scoring sees the spoken reply."""
+    cleaned = _THINK.sub("", text or "")
+    cleaned = _TAG.sub("", cleaned)
+    cleaned = cleaned.replace("\ufffd", "")
+    lines = [line.strip() for line in cleaned.splitlines() if line.strip()]
+    return "\n".join(lines).strip()
 
 
 def _norm(text: str) -> str:
@@ -77,6 +99,8 @@ def load_corpus_lines(catalog_path: Path | None = None) -> set[str]:
 
 def user_asked_for_bars(user: str) -> bool:
     low = user.casefold()
+    if any(phrase in low for phrase in _NO_BARS):
+        return False
     return any(hint in low for hint in BAR_ASK) or bool(
         re.search(r"\b(bar|bars|verse|lyrics|rap)\b", low)
     )
@@ -131,7 +155,7 @@ def score_reply(
 ) -> list[str]:
     """Return failure reasons. Empty list means the reply passed the hard gates."""
     fails: list[str] = []
-    text = (reply or "").strip()
+    text = clean_reply(reply or "")
     if not text:
         return ["empty reply"]
     if len(_words(text)) < 3:
