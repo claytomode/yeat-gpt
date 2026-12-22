@@ -8,7 +8,7 @@ Talking like him and quoting lyrics are different jobs:
 
 - Chat turns use that broken spoken cadence and still answer the question
 - Real bars come from the catalog when you ask for them
-- If you ask it to talk normal or drop the persona, it switches to plain English
+- It never drops the persona, even if you ask it to talk normal or answer straight
 - General instruct rows keep the model from collapsing into persona-only sludge
 
 ## Free end-to-end path
@@ -68,7 +68,7 @@ Before you trust it:
 uv run yeat-gpt eval --adapter artifacts/yeat-gpt-lora --score
 ```
 
-That applies hard gates: talk in coherent English, keep umlauts occasional, bars only when asked, drop the persona when asked, and stay stable across a real 10-turn script. Mix ratios are a separate gate: `uv run yeat-gpt check`.
+That applies hard gates: stay in the chopped Yeat voice, keep umlauts occasional, bars only when asked, never drop into assistant voice, and stay stable across a real 10-turn script. Mix ratios are a separate gate: `uv run yeat-gpt check`.
 
 Optional paid rewrite pass: see `prompts/rewrite.txt`, then `uv run yeat-gpt rewrite` or `uv run yeat-gpt import-rewrites PATH`, then `build` again. The default build already writes local chat rewrites, so a paid API is not required.
 

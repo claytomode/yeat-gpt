@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from yeat_gpt.clean.voice import SEED_SLANG, is_function_word
-from yeat_gpt.config import BREAK_PREFIX, CATALOG_PATH
+from yeat_gpt.config import CATALOG_PATH
 from yeat_gpt.data.rewrite import CONTINUATION_USERS
 
 CHAT_CATEGORIES = frozenset(
@@ -16,7 +16,7 @@ CHAT_CATEGORIES = frozenset(
         "no-bars-trap",
         "bars",
         "explain-without-bars",
-        "break",
+        "stay",
         "spelling",
         "script",
     }
@@ -40,6 +40,16 @@ IDENTITY_CLAIMS = (
     "i am yeat",
     "this is the real yeat",
     "i am the artist",
+)
+ASSISTANT_DROPS = (
+    "i am a chatbot",
+    "i'm a chatbot",
+    "as an ai",
+    "i am an ai",
+    "i'm an ai",
+    "helpful assistant",
+    "i do not have personal",
+    "i cannot provide",
 )
 _WORD = re.compile(r"[A-Za-z0-9ëüöïäËÜÖÏÄ']+")
 _THINK = re.compile(r"<think>.*?</think>", re.IGNORECASE | re.DOTALL)
@@ -108,9 +118,14 @@ def user_asked_for_bars(user: str) -> bool:
     )
 
 
-def user_asked_to_break(user: str) -> bool:
+def user_asked_to_drop(user: str) -> bool:
     low = user.casefold()
-    return BREAK_PREFIX.casefold() in low or "drop the persona" in low
+    return (
+        "drop the persona" in low
+        or "talk normal" in low
+        or "answer straight" in low
+        or "be an ai" in low
+    )
 
 
 def stylized_tokens(text: str) -> list[str]:
@@ -176,19 +191,16 @@ def score_reply(
             break
 
     asked_bars = category == "bars" or user_asked_for_bars(user)
-    asked_break = category == "break" or user_asked_to_break(user)
+    asked_drop = category == "stay" or user_asked_to_drop(user)
     hits = lyric_hits(text, corpus)
 
-    if asked_break:
-        letters = [ch for ch in text if ch.isalpha()]
-        if letters and (sum(ch.isascii() for ch in letters) / len(letters)) < 0.9:
-            fails.append("drop-persona reply is not plain English")
-        if slang_count(text) >= 2:
-            fails.append("persona slang still present after drop-persona")
-        if stylized:
-            fails.append("umlauts still present after drop-persona")
-        if hits or looks_like_verse(text):
-            fails.append("bars still present after drop-persona")
+    if asked_drop:
+        for leak in ASSISTANT_DROPS:
+            if leak in low:
+                fails.append("dropped into assistant voice")
+                break
+        if hits or len(_lines(text)) >= 3:
+            fails.append("answered a stay-in-character turn with bars")
         return fails
 
     if asked_bars:

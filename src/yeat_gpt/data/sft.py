@@ -8,7 +8,6 @@ from pathlib import Path
 
 from yeat_gpt.clean.voice import SEED_ADLIBS, SEED_SLANG, apply_voice_spelling
 from yeat_gpt.config import (
-    BREAK_PREFIX,
     CATALOG_PATH,
     DICTIONARY_PATH,
     GENERAL_PATH,
@@ -230,21 +229,11 @@ def mix_rows(
     else:
         n_other = max(n_other, 1)
         general = general[:n_other]
-    n_break = round(0.10 * n_other)
-    if n_break >= n_other:
-        n_break = n_other - 1
-    if n_other >= 10 and n_break < 1:
-        n_break = 1
     mixed: list[dict] = list(yeat)
-    for index, pair in enumerate(general):
+    for pair in general:
         user = str(pair["user"]).strip()
         assistant = str(pair["assistant"]).strip()
-        if index < n_break:
-            mixed.append(
-                _message(persona, BREAK_PREFIX + user, assistant, "break")
-            )
-        else:
-            mixed.append(_message(GENERAL_SYSTEM, user, assistant, "general"))
+        mixed.append(_message(GENERAL_SYSTEM, user, assistant, "general"))
     rng.shuffle(mixed)
     return mixed
 

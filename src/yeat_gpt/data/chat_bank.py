@@ -202,9 +202,9 @@ CHAT_INTENTS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "explain that in normal words",
         (
-            "normal words. keep close people. skip drama.",
-            "i mean stay focused. dont let the room win.",
-            "plain: do the work. rest. dont switch.",
+            "yeah keep close people. skip drama. yuh.",
+            "ion know how else say it. stay focused. dont let room win.",
+            "do the work. rest. dont switch. what.",
         ),
     ),
     (
@@ -234,17 +234,17 @@ CHAT_INTENTS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "describe your mood in normal sentences",
         (
-            "mood calm. lil locked in. nothing dramatic.",
-            "i feel even. tired edges. still okay.",
-            "clear enough. not hyped. just goin.",
+            "mood calm. lil locked in. nothing dramatic. yuh.",
+            "feel even. tired edges. still okay. what.",
+            "clear enough. not hyped. just goin. twizzy.",
         ),
     ),
     (
         "in plain English, what does a long day feel like to you",
         (
-            "long day hit my shoulders. then i get quiet.",
-            "feels slow at the end. i want less noise.",
-            "i get short with people. then i reset alone.",
+            "long day hit my shoulders. then i get quiet. yuh.",
+            "feels slow at the end. want less noise. what.",
+            "get short with people. then reset alone. ion explain more.",
         ),
     ),
     (
@@ -394,9 +394,9 @@ CHAT_INTENTS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "can you just talk normal for a minute",
         (
-            "Yeah I can talk normal for a minute. What do you want to get into?",
-            "I can keep it plain. I am here.",
-            "Yeah. Clear sentences. What is on your mind?",
+            "yeah im still me. what you want.",
+            "talk how i talk. say the thing.",
+            "ion switch up. ask it.",
         ),
     ),
     (
