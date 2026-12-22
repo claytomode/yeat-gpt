@@ -1,0 +1,70 @@
+"""Load a trained adapter and generate chat replies. Unsloth stays optional until called."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from yeat_gpt.config import LORA_DIR
+from yeat_gpt.prompts import load_system_prompt
+
+
+def load_adapter(adapter_dir: Path | None = None):
+    path = adapter_dir or LORA_DIR
+    if not path.is_dir():
+        raise FileNotFoundError(f"Missing adapter directory: {path}")
+    try:
+        import unsloth  # noqa: F401
+        from unsloth import FastLanguageModel
+    except ImportError as exc:
+        raise RuntimeError(
+            "Adapter chat needs Unsloth on a GPU. Use the Colab notebook or Ollama."
+        ) from exc
+    model, tokenizer = FastLanguageModel.from_pretrained(
+        model_name=str(path),
+        max_seq_length=1024,
+        load_in_4bit=True,
+        dtype=None,
+    )
+    FastLanguageModel.for_inference(model)
+    return model, tokenizer
+
+
+def generate_reply(
+    messages: list[dict],
+    *,
+    model,
+    tokenizer,
+    max_new_tokens: int = 180,
+) -> str:
+    prompt = tokenizer.apply_chat_template(
+        messages,
+        tokenize=False,
+        add_generation_prompt=True,
+    )
+    inputs = tokenizer(prompt, return_tensors="pt")
+    device = getattr(model, "device", None)
+    if device is not None:
+        inputs = {key: value.to(device) for key, value in inputs.items()}
+    output = model.generate(
+        **inputs,
+        max_new_tokens=max_new_tokens,
+        do_sample=True,
+        temperature=0.7,
+        top_p=0.9,
+        pad_token_id=tokenizer.eos_token_id,
+    )
+    text = tokenizer.decode(output[0][inputs["input_ids"].shape[-1] :], skip_special_tokens=True)
+    return text.strip()
+
+
+def adapter_chat(adapter_dir: Path | None = None):
+    model, tokenizer = load_adapter(adapter_dir)
+    system = load_system_prompt()
+
+    def _chat(messages: list[dict]) -> str:
+        packed = messages
+        if not packed or packed[0].get("role") != "system":
+            packed = [{"role": "system", "content": system}, *messages]
+        return generate_reply(packed, model=model, tokenizer=tokenizer)
+
+    return _chat

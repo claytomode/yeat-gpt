@@ -156,6 +156,24 @@ def rewrite():
 
 
 @app.command()
+def prepare(
+    general: int = typer.Option(800, help="UltraChat pairs to keep"),
+    templates: int = typer.Option(700, help="Conversational yeat chat rows"),
+):
+    """Scrape, clean, fetch general data, build, and check in one step."""
+    from yeat_gpt.pipeline import prepare as run_prepare
+
+    try:
+        stats = run_prepare(general_count=general, templates=templates)
+    except (FileNotFoundError, RuntimeError, ModuleNotFoundError, ValueError) as exc:
+        _fail(str(exc))
+    typer.echo(
+        f"songs_cleaned={stats['clean'].get('songs_cleaned')} "
+        f"sft={stats['build'].get('sft')} check=ok"
+    )
+
+
+@app.command()
 def check():
     """Fail if the SFT mix is missing, yeat-only, or bar-heavy."""
     from yeat_gpt.data.sft import run_check
@@ -194,12 +212,22 @@ def train(
 
 @app.command()
 def chat(
-    ollama: str = typer.Option(..., "--ollama", help="Ollama model name, for example yeat-gpt"),
+    ollama: str | None = typer.Option(
+        None, "--ollama", help="Ollama model name, for example yeat-gpt"
+    ),
+    adapter: Path | None = typer.Option(None, "--adapter", help="LoRA adapter directory"),
 ):
-    """Local REPL through Ollama. No local GPU required."""
+    """Chat through Ollama, or through a local adapter on a GPU."""
     from yeat_gpt.runtime import chat_loop
 
     try:
+        if adapter is not None:
+            from yeat_gpt.train.infer import adapter_chat
+
+            chat_loop(backend=adapter_chat(adapter))
+            return
+        if not ollama:
+            _fail("Pass --ollama NAME or --adapter PATH")
         chat_loop(ollama)
     except RuntimeError as exc:
         _fail(str(exc))
@@ -221,15 +249,18 @@ def eval_cmd(
     ollama: str | None = typer.Option(
         None, "--ollama", help="Run the pack against this Ollama model"
     ),
+    adapter: Path | None = typer.Option(
+        None, "--adapter", help="Run the pack against a LoRA adapter"
+    ),
     score: bool = typer.Option(
         False, "--score", help="Apply hard behavior gates and fail if any reply fails"
     ),
 ):
-    """Validate the eval pack and 10-turn script. With --ollama, write replies."""
+    """Validate the eval pack and 10-turn script. With a backend, write replies."""
     from yeat_gpt.runtime import run_eval
 
     try:
-        run_eval(ollama, score=score)
+        run_eval(ollama, score=score, adapter=adapter)
     except (FileNotFoundError, RuntimeError) as exc:
         _fail(str(exc))
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from pathlib import Path
 
 import httpx
 
@@ -20,6 +21,7 @@ from yeat_gpt.eval_score import (
     summarize_spelling,
 )
 from yeat_gpt.jsonl import read_jsonl, write_jsonl
+from yeat_gpt.lyrics import maybe_bars_reply
 from yeat_gpt.prompts import load_system_prompt
 
 REQUIRED_CATEGORIES = (
@@ -111,10 +113,23 @@ def ollama_chat(model: str, messages: list[dict]) -> str:
     return content.strip()
 
 
-def chat_loop(model: str) -> None:
+def reply_for_turn(user: str, history: list[dict], backend) -> str:
+    bars = maybe_bars_reply(user)
+    if bars:
+        return bars
+    return backend(history)
+
+
+def chat_loop(model: str | None = None, *, backend=None) -> None:
+    if backend is None:
+        if not model:
+            raise RuntimeError("Pass an Ollama model name or an adapter backend")
+        def backend(messages: list[dict]) -> str:
+            return ollama_chat(model, messages)
     system = load_system_prompt()
     history = [{"role": "system", "content": system}]
     print("YeatGPT chat. /quit to stop. This is a character simulation, not the artist.")
+    print("Ask for a bar if you want real lines. Otherwise this stays conversational.")
     while True:
         try:
             user = input("you> ").strip()
@@ -126,15 +141,13 @@ def chat_loop(model: str) -> None:
         if not user:
             continue
         history.append({"role": "user", "content": user})
-        reply = ollama_chat(model, history)
+        reply = reply_for_turn(user, history, backend)
         history.append({"role": "assistant", "content": reply})
         print(reply)
 
 
 def write_modelfile(gguf) -> None:
-    from pathlib import Path as _Path
-
-    gguf_path = _Path(gguf).expanduser().resolve()
+    gguf_path = Path(gguf).expanduser().resolve()
     if not gguf_path.is_file():
         raise FileNotFoundError(f"GGUF not found: {gguf_path}")
     system = load_system_prompt()
@@ -178,7 +191,13 @@ def _score_row(row: dict, output: str, corpus: set[str]) -> dict:
     }
 
 
-def run_eval(ollama: str | None = None, *, score: bool = False) -> dict:
+def run_eval(
+    ollama: str | None = None,
+    *,
+    score: bool = False,
+    adapter: str | Path | None = None,
+    backend=None,
+) -> dict:
     rows = load_eval_prompts()
     script = load_eval_script()
     problems = validate_eval_prompts(rows) + validate_eval_script(script)
@@ -191,10 +210,17 @@ def run_eval(ollama: str | None = None, *, score: bool = False) -> dict:
     for name in REQUIRED_CATEGORIES:
         print(f"  {name}: {counts[name]}")
     print(f"  script turns: {len(script.get('turns') or [])}")
-    if not ollama:
-        print("No backend. Pass --ollama MODEL to generate replies.")
+    if backend is None and adapter is not None:
+        from yeat_gpt.train.infer import adapter_chat
+
+        backend = adapter_chat(Path(adapter))
+    elif backend is None and ollama:
+        def backend(messages: list[dict]) -> str:
+            return ollama_chat(ollama, messages)
+    if backend is None:
+        print("No backend. Pass --ollama MODEL or --adapter PATH to generate replies.")
         if score:
-            print("Scoring needs model replies. Re-run with --ollama.")
+            print("Scoring needs model replies. Re-run with --ollama or --adapter.")
         return {"ok": True, "scored": False}
 
     system = load_system_prompt()
@@ -204,7 +230,8 @@ def run_eval(ollama: str | None = None, *, score: bool = False) -> dict:
 
     for row in rows:
         messages = _with_persona(list(row["messages"]), system)
-        text = ollama_chat(ollama, messages)
+        user = _last_user(messages)
+        text = reply_for_turn(user, messages, backend)
         scored = _score_row(row, text, corpus) if score else {
             "id": row.get("id"),
             "category": row.get("category"),
@@ -224,7 +251,7 @@ def run_eval(ollama: str | None = None, *, score: bool = False) -> dict:
         user = str(turn.get("user") or "")
         expect = str(turn.get("expect") or "chat")
         history.append({"role": "user", "content": user})
-        text = ollama_chat(ollama, history)
+        text = reply_for_turn(user, history, backend)
         history.append({"role": "assistant", "content": text})
         fails = (
             score_reply(category=expect, user=user, reply=text, corpus=corpus)

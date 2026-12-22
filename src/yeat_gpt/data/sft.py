@@ -6,7 +6,7 @@ import json
 import random
 from pathlib import Path
 
-from yeat_gpt.clean.voice import SEED_ADLIBS, SEED_SLANG, apply_voice_spelling
+from yeat_gpt.clean.voice import SEED_ADLIBS, SEED_SLANG, apply_voice_spelling, is_function_word
 from yeat_gpt.config import (
     BREAK_PREFIX,
     CATALOG_PATH,
@@ -18,68 +18,11 @@ from yeat_gpt.config import (
     SFT_PATH,
     YEAT_SOURCES,
 )
+from yeat_gpt.data.chat_bank import CHAT_INTENTS, FOLLOW_UPS
 from yeat_gpt.data.rewrite import CONTINUATION_USERS, accept_rewrite, update_rewrite_batch
 from yeat_gpt.jsonl import read_jsonl, write_jsonl
 from yeat_gpt.prompts import load_system_prompt
 
-GREETING_USERS = (
-    "hey what's good",
-    "how are you doing",
-    "you up right now",
-    "you good twin",
-    "what's the move",
-)
-GREETING_LEADS = (
-    "I am good. Just locked in on my lyfë right now.",
-    "Yeah I am here. Moving quiet and staying tun.",
-    "I am straight. Twizzy mode, nothing loud.",
-    "Yeah I been up. Tonka night but I am calm.",
-    "I am good. Just in my own lane, you feel me.",
-)
-OPINION_USERS = (
-    "what do you think about {topic}",
-    "how do you feel about {topic}",
-    "you into {topic} or what",
-)
-OPINION_LEADS = (
-    "I like {topic}. It hits when I stay in my lyfë.",
-    "Yeah I mess with {topic} when it feel real.",
-    "I keep {topic} simple. No fake noise around it.",
-    "I fuck with {topic} if it keep me tun and focused.",
-)
-EXPLAIN_USERS = (
-    "what did you mean by that",
-    "explain that in normal words",
-    "say it so I can follow",
-    "break that down real quick",
-)
-EXPLAIN_LEADS = (
-    "I meant that I stay on my own path and I do not chase the noise.",
-    "Yeah I was saying the night moves fast and I move with it.",
-    "I was talking about finishing what I started, no switch up.",
-    "I meant keep it twizzy and do not let the room slow you down.",
-)
-SLANG_USERS = (
-    "what does twizzy mean to you",
-    "talk tonka to me",
-    "what is the lyfestyle",
-    "say something in your slang",
-)
-SLANG_LEADS = (
-    "I keep twizzy close. That just mean my people and my lane.",
-    "Yeah tonka is that big body energy when I feel tun.",
-    "I move lyfestylë quiet. Money low key, focus loud.",
-    "I stay geeked on the craft. Luh moments, real nights.",
-)
-TOPICS = (
-    "night drives",
-    "the city",
-    "working late",
-    "new music",
-    "quiet rooms",
-    "tonka trucks",
-    "late money",
-)
 MISSING_GENERAL = """Not writing data/processed/sft.jsonl because general instruct data is missing.
 Next: uv sync --extra general
 Then: uv run yeat-gpt fetch-general
@@ -138,37 +81,67 @@ def _one_template(song: dict, rng: random.Random, system: str, slang: list[str])
     lines = song_lines(song)
     if not lines:
         return None
-    variant = rng.choice(("greeting", "opinion", "explain", "slang"))
-    topic = rng.choice(TOPICS)
-    if variant == "greeting":
-        user = rng.choice(GREETING_USERS)
-        lead = rng.choice(GREETING_LEADS)
-        include_bar = False
-    elif variant == "opinion":
-        user = rng.choice(OPINION_USERS).format(topic=topic)
-        lead = rng.choice(OPINION_LEADS).format(topic=topic)
-        include_bar = False
-    elif variant == "slang":
-        user = rng.choice(SLANG_USERS)
-        lead = rng.choice(SLANG_LEADS)
-        # Optional second clause using core slang only (not random lyric junk).
-        core = [w for w in slang[:24] if _slang_ok(w)]
-        if rng.random() < 0.25 and core:
-            word = rng.choice(core)
-            lead = f"{lead} Stay on that {word}."
-        include_bar = False
-    else:
-        user = rng.choice(EXPLAIN_USERS)
-        lead = rng.choice(EXPLAIN_LEADS)
-        include_bar = False
-
+    user, replies = rng.choice(CHAT_INTENTS)
+    lead = rng.choice(replies)
+    if rng.random() < 0.18:
+        lead = f"{lead} {rng.choice(FOLLOW_UPS).capitalize()}"
+    core = [w for w in slang[:24] if _slang_ok(w)]
+    if rng.random() < 0.12 and core:
+        word = rng.choice(core)
+        if word.casefold() not in lead.casefold():
+            lead = f"{lead} Stay close to that {word}."
     assistant = _voice_lead(lead, rng)
-    # Rare optional lyric echo on non-bar prompts — keep tiny so chat stays chat.
-    if include_bar and rng.random() < 0.05:
-        assistant = f"{assistant}\n{rng.choice(lines)}"
     if assistant.strip() in set(lines):
         return None
-    return _message(system, user, assistant, "template", variant=variant)
+    first = assistant.splitlines()[0]
+    if not first.startswith(("I ", "Yeah ")):
+        return None
+    return _message(system, user, assistant, "template", variant="chat")
+
+
+def _content_words(text: str) -> list[str]:
+    words: list[str] = []
+    for raw in text.replace("\n", " ").split():
+        token = "".join(ch for ch in raw if ch.isalnum() or ch in "ëüöïä'")
+        if len(token) < 4 or is_function_word(token):
+            continue
+        words.append(token.casefold())
+    return words
+
+
+def local_rewrite_reply(bars: list[str], song_title: str, rng: random.Random) -> str:
+    words = _content_words(" ".join(bars))
+    topic = rng.choice(words) if words else (song_title or "the night")
+    leads = (
+        f"I was talking about {topic}. I keep that close and stay in my lane.",
+        f"Yeah I meant the {topic} side of it. Night stays quiet, I stay working.",
+        f"I am saying keep {topic} simple. Finish the thought, skip the noise.",
+    )
+    return _voice_lead(rng.choice(leads), rng)
+
+
+def build_local_rewrite_rows(
+    songs: list[dict],
+    batch_rows: list[dict],
+    *,
+    system: str,
+    rng: random.Random,
+) -> list[dict]:
+    titles = {str(song.get("title") or ""): song for song in songs}
+    rows: list[dict] = []
+    for item in batch_rows:
+        bars = [str(bar) for bar in item.get("bars") or [] if str(bar).strip()]
+        user = str(item.get("user") or "").strip()
+        if not bars or not user:
+            continue
+        title = str(item.get("song") or "")
+        _ = titles.get(title)
+        assistant = local_rewrite_reply(bars, title, rng)
+        ok, _reason = accept_rewrite(assistant, bars)
+        if not ok:
+            continue
+        rows.append(_message(system, user, assistant, "rewrite", song=title))
+    return rows
 
 
 def build_template_rows(
@@ -323,6 +296,22 @@ def assess_rows(rows: list[dict], corpus_lines: list[str] | None = None) -> list
                 problems.append(
                     f"template/rewrite assistants that exactly equal corpus lines are {share:.3f}"
                 )
+    templates = [row for row in rows if row.get("source") == "template"]
+    if len(templates) >= 50:
+        unique_assistants = len({assistant_text(row) for row in templates})
+        unique_users = len(
+            {
+                str((row.get("messages") or [{}, {}])[1].get("content") or "")
+                for row in templates
+            }
+        )
+        if unique_assistants / len(templates) < 0.20:
+            problems.append(
+                "template replies are too repetitive: "
+                f"{unique_assistants} unique of {len(templates)}"
+            )
+        if unique_users < 24:
+            problems.append(f"template user prompts are too narrow: {unique_users} unique")
     return problems
 
 
@@ -388,10 +377,9 @@ def build_sft(
     batch = update_rewrite_batch(songs, limit=rewrite_batch, rng=rng, path=batch_file)
     rewrites = read_jsonl(rewrite_file)
     rewrite_rows = rows_from_rewrites(rewrites, batch, persona)
-    template_limit = max_templates
-    if rewrite_rows:
-        template_limit = min(template_limit, len(rewrite_rows))
-    templates = build_template_rows(songs, limit=template_limit, rng=rng, system=persona)
+    if not rewrite_rows:
+        rewrite_rows = build_local_rewrite_rows(songs, batch, system=persona, rng=rng)
+    templates = build_template_rows(songs, limit=max_templates, rng=rng, system=persona)
     base = templates + rewrite_rows
     n_cont = 0
     if base:
