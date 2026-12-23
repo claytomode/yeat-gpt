@@ -36,6 +36,15 @@ def load_adapter(adapter_dir: str | Path | None = None):
     return model, tokenizer
 
 
+def latin_share(text: str) -> float:
+    letters = [char for char in text if char.isalpha()]
+    if not letters:
+        return 1.0
+    allowed = set("ëüöïäËÜÖÏÄ")
+    good = sum(1 for char in letters if char.isascii() or char in allowed)
+    return good / len(letters)
+
+
 def generate_reply(
     messages: list[dict],
     *,
@@ -60,12 +69,42 @@ def generate_reply(
     generation_config = getattr(model, "generation_config", None)
     if generation_config is not None and hasattr(generation_config, "max_length"):
         generation_config.max_length = None
+    reply = _decode(
+        model,
+        tokenizer,
+        inputs,
+        max_new_tokens=max_new_tokens,
+        temperature=0.85,
+        top_p=0.92,
+    )
+    if latin_share(reply) >= 0.9:
+        return reply
+    return _decode(
+        model,
+        tokenizer,
+        inputs,
+        max_new_tokens=max_new_tokens,
+        temperature=0.7,
+        top_p=0.9,
+    )
+
+
+def _decode(
+    model,
+    tokenizer,
+    inputs,
+    *,
+    max_new_tokens: int,
+    temperature: float,
+    top_p: float,
+) -> str:
     output = model.generate(
         **inputs,
         max_new_tokens=max_new_tokens,
         do_sample=True,
-        temperature=0.7,
-        top_p=0.9,
+        temperature=temperature,
+        top_p=top_p,
+        repetition_penalty=1.08,
         pad_token_id=tokenizer.eos_token_id,
     )
     text = tokenizer.decode(

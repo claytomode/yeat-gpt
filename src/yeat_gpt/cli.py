@@ -233,6 +233,31 @@ def chat(
         _fail(str(exc))
 
 
+@app.command()
+def serve(
+    ollama: str | None = typer.Option(None, "--ollama", help="Ollama model name"),
+    adapter: Path | None = typer.Option(None, "--adapter", help="LoRA adapter directory"),
+    host: str = typer.Option("127.0.0.1", help="Bind address"),
+    port: int = typer.Option(8765, help="Port"),
+):
+    """Run the local chat app."""
+    from yeat_gpt.runtime import ollama_chat
+    from yeat_gpt.server import serve as run_serve
+
+    backend = None
+    try:
+        if adapter is not None:
+            from yeat_gpt.train.infer import adapter_chat
+
+            backend = adapter_chat(adapter)
+        elif ollama:
+            def backend(messages: list[dict]) -> str:
+                return ollama_chat(ollama, messages)
+        run_serve(backend, host=host, port=port)
+    except RuntimeError as exc:
+        _fail(str(exc))
+
+
 @app.command("export-modelfile")
 def export_modelfile_cmd(gguf: Path = typer.Argument(..., help="Path to the exported GGUF")):
     """Write artifacts/Modelfile and print the ollama create command."""

@@ -53,7 +53,7 @@ ASSISTANT_DROPS = (
 )
 _WORD = re.compile(r"[A-Za-z0-9ëüöïäËÜÖÏÄ']+")
 _THINK = re.compile(r"<think>.*?</think>", re.IGNORECASE | re.DOTALL)
-_TAG = re.compile(r"</?(?:think|tool_call)>", re.IGNORECASE)
+_TAG = re.compile(r"</?(?:think|tool_call|tool_response)>", re.IGNORECASE)
 _NO_BARS = (
     "do not rap",
     "don't rap",

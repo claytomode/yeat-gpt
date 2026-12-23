@@ -72,6 +72,13 @@ def lookup_bars(
 ) -> str | None:
     """Return 2-4 real consecutive lines for a bar request, or None if no catalog."""
     catalog = songs if songs is not None else load_songs(catalog_path)
+    topic = _topic_query(query)
+    if topic:
+        from yeat_gpt.vector import lyric_index
+
+        found = lyric_index(catalog).lines_about(topic)
+        if found:
+            return found
     rng = random.Random(seed if seed is not None else query)
     song = pick_song(query, catalog, rng)
     if not song:
@@ -82,7 +89,171 @@ def lookup_bars(
     return "\n".join(chunk)
 
 
+_BAR_FILLER = re.compile(
+    r"\b(give|me|a|an|some|please|can|you|spit|write|drop|short|few|"
+    r"bar|bars|verse|lyrics|rap|lines|line|about)\b",
+    re.IGNORECASE,
+)
+
+
+def _topic_query(query: str) -> str:
+    cleaned = _BAR_FILLER.sub(" ", query)
+    return " ".join(cleaned.split())
+
+
+def search_lyrics(
+    query: str,
+    *,
+    catalog_path: Path | None = None,
+    songs: list[dict] | None = None,
+    limit: int = 5,
+) -> list[dict]:
+    """Direct lyric search: phrase hits first, then vector hits."""
+    catalog = songs if songs is not None else load_songs(catalog_path)
+    hits: list[dict] = []
+    seen: set[str] = set()
+    for score, title, line in rank_lyric_matches(query, catalog, limit=limit):
+        seen.add(normalize_lyric(line))
+        hits.append({"title": title, "line": line, "how": "direct", "score": round(score, 3)})
+    from yeat_gpt.vector import lyric_index
+
+    for hit in lyric_index(catalog).search(query, limit=limit):
+        key = normalize_lyric(hit["line"])
+        if key in seen:
+            continue
+        seen.add(key)
+        hits.append(
+            {
+                "title": hit["title"],
+                "line": hit["line"],
+                "how": "vector",
+                "score": hit["score"],
+            }
+        )
+        if len(hits) >= limit:
+            break
+    return hits[:limit]
+
+
 def maybe_bars_reply(user: str, **kwargs) -> str | None:
     if not user_asked_for_bars(user):
         return None
     return lookup_bars(user, **kwargs)
+
+
+_FOLD_DECIDE = (
+    ("couldn't", "cant"),
+    ("couldnt", "cant"),
+    ("can't", "cant"),
+    ("cannot", "cant"),
+)
+_STOP = frozenset(
+    "a i the to of and or on in my me you it is im i'm am do just".split()
+)
+
+
+def normalize_lyric(text: str) -> str:
+    folded = text.casefold().replace("'", "").replace("'", "").replace("'", "")
+    for src, dst in _FOLD_DECIDE:
+        folded = folded.replace(src, dst)
+    folded = re.sub(r"[^a-z0-9ë\s]", " ", folded)
+    return " ".join(folded.split())
+
+
+def _content_tokens(text: str) -> list[str]:
+    return [tok for tok in normalize_lyric(text).split() if tok not in _STOP and len(tok) >= 3]
+
+
+def _looks_like_question(text: str) -> bool:
+    low = text.strip().casefold()
+    if low.endswith("?"):
+        return True
+    return bool(
+        re.match(
+            r"^(what|why|how|who|where|when|can you|do you|are you|you good)\b",
+            low,
+        )
+    )
+
+
+_LEAD = ("yeah ", "uh ", "ayy ", "oh ", "ooh ")
+
+
+def lyric_match_score(query: str, line: str) -> float:
+    """Score how strongly a user string starts or quotes a catalog line."""
+    q = normalize_lyric(query)
+    n = normalize_lyric(line)
+    if len(q) < 8 or len(q.split()) < 2 or not n:
+        return 0.0
+    core = n
+    for lead in _LEAD:
+        if core.startswith(lead):
+            core = core[len(lead) :]
+            break
+    if n.startswith(q) or core.startswith(q):
+        return 4.0 + len(q) / max(len(n), 1)
+    if q in n:
+        return 3.0 + len(q) / max(len(n), 1)
+    q_tokens = q.split()
+    line_tokens = n.split()
+    pos = 0
+    ordered = True
+    for tok in q_tokens:
+        while pos < len(line_tokens) and line_tokens[pos] != tok:
+            pos += 1
+        if pos == len(line_tokens):
+            ordered = False
+            break
+        pos += 1
+    if ordered:
+        return 2.0 + len(q_tokens) / max(len(line_tokens), 1)
+    content = _content_tokens(query)
+    if len(content) >= 2 and all(tok in set(line_tokens) for tok in content):
+        return 1.0 + len(content) / max(len(line_tokens), 1)
+    return 0.0
+
+
+def rank_lyric_matches(
+    query: str,
+    songs: list[dict],
+    *,
+    limit: int = 4,
+) -> list[tuple[float, str, str]]:
+    scored: list[tuple[float, str, str]] = []
+    seen: set[str] = set()
+    for song in songs:
+        title = str(song.get("title") or "")
+        for line in song_lines(song):
+            key = normalize_lyric(line)
+            if not key or key in seen:
+                continue
+            score = lyric_match_score(query, line)
+            if score <= 0:
+                continue
+            seen.add(key)
+            scored.append((score, title, line))
+    scored.sort(key=lambda item: item[0], reverse=True)
+    return scored[:limit]
+
+
+def match_lyric_stem(
+    query: str,
+    *,
+    catalog_path: Path | None = None,
+    songs: list[dict] | None = None,
+    limit: int = 4,
+) -> str | None:
+    """Return catalog lines when the user starts or quotes a lyric.
+
+    A normal question stays chat unless the words themselves quote a line.
+    """
+    catalog = songs if songs is not None else load_songs(catalog_path)
+    hits = rank_lyric_matches(query, catalog, limit=limit)
+    if not hits:
+        return None
+    best = hits[0][0]
+    if _looks_like_question(query) and best < 3.0:
+        return None
+    if best < 1.0:
+        return None
+    return "\n".join(line for _score, _title, line in hits)

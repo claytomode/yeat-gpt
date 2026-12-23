@@ -51,6 +51,7 @@ SFT_PATH = PROCESSED_DIR / "sft.jsonl"
 REWRITES_PATH = PROCESSED_DIR / "rewrites.jsonl"
 REWRITE_BATCH_PATH = PROCESSED_DIR / "rewrite_batch.jsonl"
 GENERAL_PATH = GENERAL_DIR / "instruct.jsonl"
+MEMORY_PATH = DATA_DIR / "memory" / "user.json"
 
 PROMPTS_DIR = PROJECT_ROOT / "prompts"
 SYSTEM_PROMPT_PATH = PROMPTS_DIR / "system.txt"

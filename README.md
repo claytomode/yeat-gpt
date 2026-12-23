@@ -59,8 +59,9 @@ After training, either:
 
 - Chat on the Colab GPU: `uv run yeat-gpt chat --adapter artifacts/yeat-gpt-lora`
 - Or export GGUF later and use Ollama: `uv run yeat-gpt chat --ollama yeat-gpt`
+- Local chat app: `uv run yeat-gpt serve --adapter artifacts/yeat-gpt-lora` then open `http://127.0.0.1:8765`
 
-Ask for a bar to pull real consecutive lines from the catalog. Other turns go to the model.
+This is a character simulation, not an official or licensed Yeat release. The agent uses tools: direct lyric search, a local vector store for topical bars, user memory, and web search for factual questions. Google Custom Search is used when `GOOGLE_API_KEY` and `GOOGLE_CSE_ID` are set. Otherwise search uses DuckDuckGo. Memory lives in `data/memory/user.json` and is not committed.
 
 Before you trust it:
 
