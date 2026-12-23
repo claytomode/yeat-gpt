@@ -110,28 +110,11 @@ def search_lyrics(
 ) -> list[dict]:
     """Direct lyric search: phrase hits first, then vector hits."""
     catalog = songs if songs is not None else load_songs(catalog_path)
-    phrase = normalize_lyric(query)
-    content = _content_tokens(query)
     hits: list[dict] = []
     seen: set[str] = set()
-    if len(phrase) >= 4:
-        for song in catalog:
-            for line in song_lines(song):
-                key = normalize_lyric(line)
-                if not key or key in seen:
-                    continue
-                line_tokens = set(key.split())
-                phrase_hit = bool(phrase and phrase in key)
-                token_hit = bool(content) and all(tok in line_tokens for tok in content)
-                if phrase_hit or token_hit:
-                    seen.add(key)
-                    hits.append(
-                        {
-                            "title": song.get("title") or "",
-                            "line": line,
-                            "how": "direct",
-                        }
-                    )
+    for score, title, line in rank_lyric_matches(query, catalog, limit=limit):
+        seen.add(normalize_lyric(line))
+        hits.append({"title": title, "line": line, "how": "direct", "score": round(score, 3)})
     from yeat_gpt.vector import lyric_index
 
     for hit in lyric_index(catalog).search(query, limit=limit):
@@ -139,11 +122,16 @@ def search_lyrics(
         if key in seen:
             continue
         seen.add(key)
-        hits.append({"title": hit["title"], "line": hit["line"], "how": "vector"})
+        hits.append(
+            {
+                "title": hit["title"],
+                "line": hit["line"],
+                "how": "vector",
+                "score": hit["score"],
+            }
+        )
         if len(hits) >= limit:
             break
-    if "decide" in normalize_lyric(query):
-        hits.sort(key=lambda hit: _stem_rank(hit["line"]))
     return hits[:limit]
 
 
@@ -188,6 +176,66 @@ def _looks_like_question(text: str) -> bool:
     )
 
 
+_LEAD = ("yeah ", "uh ", "ayy ", "oh ", "ooh ")
+
+
+def lyric_match_score(query: str, line: str) -> float:
+    """Score how strongly a user string starts or quotes a catalog line."""
+    q = normalize_lyric(query)
+    n = normalize_lyric(line)
+    if len(q) < 8 or len(q.split()) < 2 or not n:
+        return 0.0
+    core = n
+    for lead in _LEAD:
+        if core.startswith(lead):
+            core = core[len(lead) :]
+            break
+    if n.startswith(q) or core.startswith(q):
+        return 4.0 + len(q) / max(len(n), 1)
+    if q in n:
+        return 3.0 + len(q) / max(len(n), 1)
+    q_tokens = q.split()
+    line_tokens = n.split()
+    pos = 0
+    ordered = True
+    for tok in q_tokens:
+        while pos < len(line_tokens) and line_tokens[pos] != tok:
+            pos += 1
+        if pos == len(line_tokens):
+            ordered = False
+            break
+        pos += 1
+    if ordered:
+        return 2.0 + len(q_tokens) / max(len(line_tokens), 1)
+    content = _content_tokens(query)
+    if len(content) >= 2 and all(tok in set(line_tokens) for tok in content):
+        return 1.0 + len(content) / max(len(line_tokens), 1)
+    return 0.0
+
+
+def rank_lyric_matches(
+    query: str,
+    songs: list[dict],
+    *,
+    limit: int = 4,
+) -> list[tuple[float, str, str]]:
+    scored: list[tuple[float, str, str]] = []
+    seen: set[str] = set()
+    for song in songs:
+        title = str(song.get("title") or "")
+        for line in song_lines(song):
+            key = normalize_lyric(line)
+            if not key or key in seen:
+                continue
+            score = lyric_match_score(query, line)
+            if score <= 0:
+                continue
+            seen.add(key)
+            scored.append((score, title, line))
+    scored.sort(key=lambda item: item[0], reverse=True)
+    return scored[:limit]
+
+
 def match_lyric_stem(
     query: str,
     *,
@@ -195,46 +243,17 @@ def match_lyric_stem(
     songs: list[dict] | None = None,
     limit: int = 4,
 ) -> str | None:
-    """Return real catalog lines when the user starts or quotes a lyric.
+    """Return catalog lines when the user starts or quotes a lyric.
 
-    Ordinary questions stay chat. A short stem such as "i can't decide"
-    matches lines that use the same content words, including "couldn't decide".
+    A normal question stays chat unless the words themselves quote a line.
     """
-    phrase = normalize_lyric(query)
-    content = _content_tokens(query)
-    if len(phrase) < 8 or len(content) < 2:
-        return None
     catalog = songs if songs is not None else load_songs(catalog_path)
-    phrase_hits: list[str] = []
-    token_hits: list[str] = []
-    seen: set[str] = set()
-    for song in catalog:
-        for line in song_lines(song):
-            key = normalize_lyric(line)
-            if not key or key in seen:
-                continue
-            if phrase in key:
-                seen.add(key)
-                phrase_hits.append(line)
-                continue
-            line_tokens = set(key.split())
-            if content and all(tok in line_tokens for tok in content):
-                seen.add(key)
-                token_hits.append(line)
-    if _looks_like_question(query) and not phrase_hits:
-        return None
-    hits = phrase_hits + [line for line in token_hits if line not in phrase_hits]
+    hits = rank_lyric_matches(query, catalog, limit=limit)
     if not hits:
         return None
-    hits.sort(key=_stem_rank)
-    return "\n".join(hits[:limit])
-
-
-def _stem_rank(line: str) -> tuple[int, str]:
-    low = normalize_lyric(line)
-    score = 0
-    if "decide" in low and any(word in low.split() for word in ("perc", "percs", "oxy", "drank")):
-        score -= 2
-    if "decide" in low and " x" in f" {low}":
-        score -= 2
-    return (score, low)
+    best = hits[0][0]
+    if _looks_like_question(query) and best < 3.0:
+        return None
+    if best < 1.0:
+        return None
+    return "\n".join(line for _score, _title, line in hits)

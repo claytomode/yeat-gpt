@@ -30,6 +30,13 @@ def test_lyric_stem_returns_matching_lines():
     assert "couldn't decide on the red bulb or the white" in text
     assert match_lyric_stem("how are you doing", songs=SONGS) is None
     assert match_lyric_stem("what can't you decide between?", songs=SONGS) is None
+    assert match_lyric_stem("pull up now we", songs=[
+        {"title": "Busy", "text": "Pull up now, we finna get busy\nYeah, we outside"}
+    ])
+    assert "Pull up now" in match_lyric_stem(
+        "pull up now we",
+        songs=[{"title": "Busy", "text": "Pull up now, we finna get busy\nYeah, we outside"}],
+    )
 
 
 def test_real_catalog_stem_finds_decide_lines():
@@ -39,7 +46,11 @@ def test_real_catalog_stem_finds_decide_lines():
     text = match_lyric_stem("i can't decide", songs=songs)
     assert text
     low = text.casefold()
-    assert "perc" in low
+    assert "decide" in low
+    assert all(
+        any(tok in line.casefold() for tok in ("decide", "cant", "can't", "couldn't"))
+        for line in text.splitlines()
+    )
     assert " x" in f" {low}" or "oxy" in low
 
 

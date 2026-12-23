@@ -15,15 +15,26 @@ _RESULT = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 _TAG = re.compile(r"<[^>]+>")
-_FACT = re.compile(
-    r"\b(search|google|look up|latest|tour dates?|news|release date|"
-    r"what album|when did|who produced)\b",
+_SEARCH_VERB = re.compile(r"\b(search|google|look up|look it up)\b", re.IGNORECASE)
+_EXTERNAL = re.compile(
+    r"\b(album|tour|concert|released|release date|born|net worth|news|"
+    r"wikipedia|billboard|chart|latest)\b",
+    re.IGNORECASE,
+)
+_QUESTION = re.compile(
+    r"^(who|what|when|where|which|did|is|was|are|whats|what's)\b",
     re.IGNORECASE,
 )
 
 
 def wants_web_search(user: str) -> bool:
-    return bool(_FACT.search(user or ""))
+    text = (user or "").strip()
+    if not text:
+        return False
+    if _SEARCH_VERB.search(text):
+        return True
+    asks = text.endswith("?") or bool(_QUESTION.search(text))
+    return asks and bool(_EXTERNAL.search(text))
 
 
 def _clean(text: str) -> str:

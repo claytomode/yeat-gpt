@@ -120,7 +120,10 @@ def test_bar_ask_detection():
 
 
 def test_clean_reply_strips_qwen_markup():
-    raw = "</tool_call>\n\n</think>\n\nI am good. Still working and I keep it simple."
+    raw = (
+        "</tool_response>\n</tool_call>\n\n</think>\n\n"
+        "I am good. Still working and I keep it simple."
+    )
     fails = score_reply(
         category="chat",
         user="How are you doing today?",

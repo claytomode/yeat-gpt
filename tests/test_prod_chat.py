@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from yeat_gpt.lyrics import lookup_bars, search_lyrics
+from yeat_gpt.lyrics import lookup_bars, match_lyric_stem, search_lyrics
 from yeat_gpt.search import parse_duckduckgo, wants_web_search
 from yeat_gpt.server import ChatApp
 from yeat_gpt.vector import LyricVectors
@@ -81,8 +81,25 @@ def test_catalog_file_still_supports_decide_search():
         return
     songs = json.loads(catalog.read_text(encoding="utf-8"))
     hits = search_lyrics("i can't decide", songs=songs, limit=5)
-    blob = " ".join(hit["line"] for hit in hits).casefold()
-    assert "perc" in blob
+    assert hits
+    assert all("decide" in hit["line"].casefold() for hit in hits)
+    prefixes = 0
+    recovered = 0
+    for song in songs:
+        for line in song.get("text", "").splitlines():
+            words = line.split()
+            if len(words) < 6:
+                continue
+            prefix = " ".join(words[:4])
+            found = match_lyric_stem(prefix, songs=songs) or ""
+            prefixes += 1
+            if line.strip() in found or prefix.casefold()[:12] in found.casefold():
+                recovered += 1
+            if prefixes >= 30:
+                break
+        if prefixes >= 30:
+            break
+    assert recovered >= 20
     quiet = lookup_bars("drop some lines about a quiet night", songs=songs)
     assert quiet
     assert "quiet" in quiet.casefold()
