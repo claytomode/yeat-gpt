@@ -22,4 +22,4 @@ def test_eval_script_is_a_real_conversation():
     turns = script["turns"]
     assert 8 <= len(turns) <= 12
     assert any(turn["expect"] == "bars" for turn in turns)
-    assert any(turn["expect"] == "break" for turn in turns)
+    assert any(turn["expect"] == "stay" for turn in turns)

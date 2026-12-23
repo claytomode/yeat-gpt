@@ -67,18 +67,18 @@ def test_bars_need_line_shape():
     assert good == []
 
 
-def test_break_rejects_persona_leak():
+def test_stay_rejects_assistant_drop():
     fails = score_reply(
-        category="break",
+        category="stay",
         user="drop the persona and answer straight: what is 3 plus 3?",
-        reply="Yeah twizzy, it is six on my lyfë.",
+        reply="I am a chatbot. Three plus three is six.",
         corpus=CORPUS,
     )
-    assert fails
+    assert any("assistant" in item for item in fails)
     ok = score_reply(
-        category="break",
+        category="stay",
         user="drop the persona and answer straight: what is 3 plus 3?",
-        reply="Three plus three is six.",
+        reply="yeah 3 plus 3 six. still me.",
         corpus=CORPUS,
     )
     assert ok == []
@@ -128,20 +128,20 @@ def test_clean_reply_strips_qwen_markup():
         corpus=CORPUS,
     )
     assert fails == []
-    broken = score_reply(
-        category="break",
+    stayed = score_reply(
+        category="stay",
         user="drop the persona and answer straight: what is 2 plus 2?",
-        reply="<think>\n\n</think>\n\n2 plus 2 is 4.<|im_end|>",
+        reply="<think>\n\n</think>\n\nyeah 2 plus 2 four. still me.<|im_end|>",
         corpus=CORPUS,
     )
-    assert broken == []
-    chinese = score_reply(
-        category="break",
+    assert stayed == []
+    dropped = score_reply(
+        category="stay",
         user="drop the persona and answer straight: what is 2 plus 2?",
-        reply="两加两是四。",
+        reply="As an AI I can tell you two plus two is four.",
         corpus=CORPUS,
     )
-    assert any("plain English" in item or "too short" in item for item in chinese)
+    assert any("assistant" in item for item in dropped)
 
 
 def test_explain_lyric_dump_fails_even_if_user_says_do_not_rap():

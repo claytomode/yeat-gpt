@@ -1,6 +1,6 @@
 import random
 
-from yeat_gpt.config import BREAK_PREFIX, GENERAL_SYSTEM
+from yeat_gpt.config import GENERAL_SYSTEM
 from yeat_gpt.data.rewrite import accept_rewrite
 from yeat_gpt.data.sft import (
     assess_rows,
@@ -58,7 +58,7 @@ def test_rewrite_rejects_verbatim_bars():
     assert ok, reason
 
 
-def test_mix_ratio_includes_general_and_break():
+def test_mix_ratio_includes_general_and_no_persona_break():
     yeat = [
         {
             "source": "template",
@@ -77,13 +77,9 @@ def test_mix_ratio_includes_general_and_break():
     mixed = mix_rows(yeat, general, rng=random.Random(42), persona="persona")
     sources = {row["source"] for row in mixed}
     assert "general" in sources
-    assert "break" in sources
+    assert "break" not in sources
     yeat_n = sum(1 for row in mixed if row["source"] == "template")
     assert abs(yeat_n / len(mixed) - 0.6) < 0.05
-    break_rows = [row for row in mixed if row["source"] == "break"]
-    assert break_rows
-    assert break_rows[0]["messages"][1]["content"].startswith(BREAK_PREFIX)
-    assert break_rows[0]["messages"][0]["content"] == "persona"
     general_rows = [row for row in mixed if row["source"] == "general"]
     assert general_rows[0]["messages"][0]["content"] == GENERAL_SYSTEM
 

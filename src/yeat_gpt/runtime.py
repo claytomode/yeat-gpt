@@ -30,7 +30,7 @@ REQUIRED_CATEGORIES = (
     "no-bars-trap",
     "bars",
     "explain-without-bars",
-    "break",
+    "stay",
     "spelling",
 )
 OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
@@ -81,7 +81,7 @@ def validate_eval_script(payload: dict) -> list[str]:
         problems.append("script should have about 10 user turns")
         return problems
     expects = {str(turn.get("expect") or "") for turn in turns if isinstance(turn, dict)}
-    for name in ("chat", "bars", "break"):
+    for name in ("chat", "bars", "stay"):
         if name not in expects:
             problems.append(f"script missing a {name} turn")
     for index, turn in enumerate(turns, start=1):
