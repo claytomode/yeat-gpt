@@ -63,3 +63,6 @@ LORA_DIR = ARTIFACTS_DIR / "yeat-gpt-lora"
 
 CONFIG_7B = PROJECT_ROOT / "configs" / "train_7b.yaml"
 CONFIG_4B = PROJECT_ROOT / "configs" / "train_4b.yaml"
+# Free T4 probe: 8192-token QLoRA step peaked near 5.3 GB of 14.6 GB.
+CHAT_MAX_SEQ = 8192
+CHAT_MAX_NEW_TOKENS = 180
