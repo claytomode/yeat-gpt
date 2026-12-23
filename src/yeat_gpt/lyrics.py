@@ -72,6 +72,13 @@ def lookup_bars(
 ) -> str | None:
     """Return 2-4 real consecutive lines for a bar request, or None if no catalog."""
     catalog = songs if songs is not None else load_songs(catalog_path)
+    topic = _topic_query(query)
+    if topic:
+        from yeat_gpt.vector import lyric_index
+
+        found = lyric_index(catalog).lines_about(topic)
+        if found:
+            return found
     rng = random.Random(seed if seed is not None else query)
     song = pick_song(query, catalog, rng)
     if not song:
@@ -80,6 +87,64 @@ def lookup_bars(
     if not chunk:
         return None
     return "\n".join(chunk)
+
+
+_BAR_FILLER = re.compile(
+    r"\b(give|me|a|an|some|please|can|you|spit|write|drop|short|few|"
+    r"bar|bars|verse|lyrics|rap|lines|line|about)\b",
+    re.IGNORECASE,
+)
+
+
+def _topic_query(query: str) -> str:
+    cleaned = _BAR_FILLER.sub(" ", query)
+    return " ".join(cleaned.split())
+
+
+def search_lyrics(
+    query: str,
+    *,
+    catalog_path: Path | None = None,
+    songs: list[dict] | None = None,
+    limit: int = 5,
+) -> list[dict]:
+    """Direct lyric search: phrase hits first, then vector hits."""
+    catalog = songs if songs is not None else load_songs(catalog_path)
+    phrase = normalize_lyric(query)
+    content = _content_tokens(query)
+    hits: list[dict] = []
+    seen: set[str] = set()
+    if len(phrase) >= 4:
+        for song in catalog:
+            for line in song_lines(song):
+                key = normalize_lyric(line)
+                if not key or key in seen:
+                    continue
+                line_tokens = set(key.split())
+                phrase_hit = bool(phrase and phrase in key)
+                token_hit = bool(content) and all(tok in line_tokens for tok in content)
+                if phrase_hit or token_hit:
+                    seen.add(key)
+                    hits.append(
+                        {
+                            "title": song.get("title") or "",
+                            "line": line,
+                            "how": "direct",
+                        }
+                    )
+    from yeat_gpt.vector import lyric_index
+
+    for hit in lyric_index(catalog).search(query, limit=limit):
+        key = normalize_lyric(hit["line"])
+        if key in seen:
+            continue
+        seen.add(key)
+        hits.append({"title": hit["title"], "line": hit["line"], "how": "vector"})
+        if len(hits) >= limit:
+            break
+    if "decide" in normalize_lyric(query):
+        hits.sort(key=lambda hit: _stem_rank(hit["line"]))
+    return hits[:limit]
 
 
 def maybe_bars_reply(user: str, **kwargs) -> str | None:

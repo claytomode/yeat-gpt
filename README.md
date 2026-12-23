@@ -59,8 +59,9 @@ After training, either:
 
 - Chat on the Colab GPU: `uv run yeat-gpt chat --adapter artifacts/yeat-gpt-lora`
 - Or export GGUF later and use Ollama: `uv run yeat-gpt chat --ollama yeat-gpt`
+- Local chat app: `uv run yeat-gpt serve --adapter artifacts/yeat-gpt-lora` then open `http://127.0.0.1:8765`
 
-Chat runs as a small agent with tools. A bar ask, or a lyric opening such as `i can't decide`, returns real catalog lines. Other turns go to the model. If you tell it your name or say `remember that ...`, it stores that on this machine and can use it on later turns. Memory lives in `data/memory/user.json` and is not committed.
+This is a character simulation, not an official or licensed Yeat release. The agent uses tools: direct lyric search, a local vector store for topical bars, user memory, and web search for factual questions. Google Custom Search is used when `GOOGLE_API_KEY` and `GOOGLE_CSE_ID` are set. Otherwise search uses DuckDuckGo. Memory lives in `data/memory/user.json` and is not committed.
 
 Before you trust it:
 

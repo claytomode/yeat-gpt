@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>YeatGPT</title>
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="kicker">Character simulation</p>
+        <h1>YeatGPT</h1>
+        <p class="note">
+          Not the real artist. Not an official or licensed Yeat release.
+          Explicit language. Song lines come from the catalog when you ask
+          for them or start a line.
+        </p>
+      </header>
+      <section id="log" aria-live="polite"></section>
+      <form id="composer">
+        <label class="sr" for="message">Message</label>
+        <textarea id="message" rows="2" maxlength="500" placeholder="say it"></textarea>
+        <div class="row">
+          <button type="submit">Send</button>
+          <button type="button" id="reset">New chat</button>
+        </div>
+      </form>
+      <p id="status" class="status"></p>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

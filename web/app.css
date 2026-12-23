@@ -1,0 +1,117 @@
+:root {
+  color-scheme: dark;
+  --bg: #10110e;
+  --ink: #f3efe4;
+  --muted: #b7b1a3;
+  --line: #2c2e28;
+  --accent: #d7ff3c;
+  --card: #181a16;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.45 "IBM Plex Sans", "Segoe UI", sans-serif;
+}
+
+main {
+  width: min(760px, calc(100% - 32px));
+  margin: 0 auto;
+  height: 100vh;
+  padding: 20px 0 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.kicker {
+  margin: 0;
+  color: var(--accent);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+
+h1 {
+  margin: 6px 0 8px;
+  font-size: 42px;
+  letter-spacing: -0.04em;
+}
+
+.note, .status { color: var(--muted); }
+
+#log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-height: 180px;
+  margin: 22px 0;
+  overflow: auto;
+}
+
+form {
+  flex: 0 0 auto;
+  padding: 8px 0 4px;
+  background: var(--bg);
+}
+
+.bubble {
+  max-width: 85%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  white-space: pre-wrap;
+}
+
+.bubble.user { align-self: flex-end; }
+.bubble.lyrics { border-color: #6d7a3a; }
+.meta {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+form, .row { display: flex; gap: 8px; }
+form { flex-direction: column; }
+
+@media (max-width: 520px) {
+  h1 { font-size: 32px; }
+  .note { font-size: 14px; }
+  .bubble { max-width: 100%; }
+  #log { margin: 12px 0; }
+}
+
+textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid var(--line);
+  background: #0c0d0b;
+  color: var(--ink);
+  font: inherit;
+}
+
+button {
+  border: 0;
+  padding: 10px 14px;
+  background: var(--accent);
+  color: #111;
+  font: inherit;
+  cursor: pointer;
+}
+
+#reset { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
