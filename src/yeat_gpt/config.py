@@ -7,7 +7,7 @@ from pathlib import Path
 GENIUS_ARTIST = "Yeat"
 GENERAL_SYSTEM = "You are a helpful assistant. Answer in clear English."
 BREAK_PREFIX = "drop the persona and answer straight: "
-YEAT_SOURCES = frozenset({"template", "rewrite", "continuation", "stay"})
+YEAT_SOURCES = frozenset({"template", "rewrite", "continuation", "stay", "multiturn", "tool"})
 
 # Corpus scope summary for docs / checks.
 CORPUS_SCOPE = (

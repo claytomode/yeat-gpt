@@ -7,6 +7,7 @@ from pathlib import Path
 from yeat_gpt.config import CHAT_MAX_NEW_TOKENS, CHAT_MAX_SEQ, LORA_DIR
 from yeat_gpt.eval_score import clean_reply
 from yeat_gpt.prompts import load_system_prompt
+from yeat_gpt.tools import TOOL_SCHEMAS, parse_tool_calls
 
 
 def adapter_path(adapter_dir: str | Path | None = None) -> Path:
@@ -45,23 +46,31 @@ def latin_share(text: str) -> float:
     return good / len(letters)
 
 
-def trim_messages(messages: list[dict], tokenizer, budget: int) -> list[dict]:
+def trim_messages(
+    messages: list[dict],
+    tokenizer,
+    budget: int,
+    tools: list[dict] | None = None,
+) -> list[dict]:
     """Keep the system prompt and the newest turns that fit in the context window."""
     if not messages:
         return messages
     system = messages[0] if messages[0].get("role") == "system" else None
     rest = messages[1:] if system else list(messages)
     kept: list[dict] = []
+    template_kwargs = {"tokenize": False, "add_generation_prompt": True}
+    if tools:
+        template_kwargs["tools"] = tools
     for message in reversed(rest):
         candidate = ([system] if system else []) + [message, *kept]
         try:
             text = tokenizer.apply_chat_template(
-                candidate, tokenize=False, add_generation_prompt=True, enable_thinking=False
+                candidate, enable_thinking=False, **template_kwargs
             )
         except TypeError:
-            text = tokenizer.apply_chat_template(
-                candidate, tokenize=False, add_generation_prompt=True
-            )
+            retry_kwargs = dict(template_kwargs)
+            retry_kwargs.pop("tools", None)
+            text = tokenizer.apply_chat_template(candidate, **retry_kwargs)
         length = len(tokenizer(text, add_special_tokens=False)["input_ids"])
         if length > budget and kept:
             break
@@ -77,27 +86,34 @@ def generate_reply(
     model,
     tokenizer,
     max_new_tokens: int = CHAT_MAX_NEW_TOKENS,
+    tools: list[dict] | None = None,
+    raw: bool = False,
 ) -> str:
     template_kwargs = {
         "tokenize": False,
         "add_generation_prompt": True,
     }
+    if tools:
+        template_kwargs["tools"] = tools
     try:
         prompt = tokenizer.apply_chat_template(
             messages, enable_thinking=False, **template_kwargs
         )
     except TypeError:
+        template_kwargs.pop("tools", None)
         prompt = tokenizer.apply_chat_template(messages, **template_kwargs)
     prompt_ids = tokenizer(prompt, add_special_tokens=False)["input_ids"]
     budget = CHAT_MAX_SEQ - max_new_tokens
     if len(prompt_ids) > budget:
-        messages = trim_messages(messages, tokenizer, budget)
+        messages = trim_messages(messages, tokenizer, budget, tools=tools)
         try:
             prompt = tokenizer.apply_chat_template(
                 messages, enable_thinking=False, **template_kwargs
             )
         except TypeError:
-            prompt = tokenizer.apply_chat_template(messages, **template_kwargs)
+            retry_kwargs = dict(template_kwargs)
+            retry_kwargs.pop("tools", None)
+            prompt = tokenizer.apply_chat_template(messages, **retry_kwargs)
     inputs = tokenizer(prompt, return_tensors="pt")
     device = getattr(model, "device", None)
     if device is not None:
@@ -112,8 +128,9 @@ def generate_reply(
         max_new_tokens=max_new_tokens,
         temperature=0.85,
         top_p=0.92,
+        raw=raw,
     )
-    if latin_share(reply) >= 0.9:
+    if raw or parse_tool_calls(reply) or latin_share(reply) >= 0.9:
         return reply
     return _decode(
         model,
@@ -122,6 +139,7 @@ def generate_reply(
         max_new_tokens=max_new_tokens,
         temperature=0.7,
         top_p=0.9,
+        raw=raw,
     )
 
 
@@ -133,6 +151,7 @@ def _decode(
     max_new_tokens: int,
     temperature: float,
     top_p: float,
+    raw: bool = False,
 ) -> str:
     output = model.generate(
         **inputs,
@@ -147,6 +166,10 @@ def _decode(
         output[0][inputs["input_ids"].shape[-1] :],
         skip_special_tokens=False,
     )
+    if raw:
+        for token in ("<|im_end|>", "<|endoftext|>"):
+            text = text.replace(token, "")
+        return text.strip()
     return clean_reply(text)
 
 
@@ -158,6 +181,8 @@ def adapter_chat(adapter_dir: str | Path | None = None):
         packed = messages
         if not packed or packed[0].get("role") != "system":
             packed = [{"role": "system", "content": system}, *messages]
-        return generate_reply(packed, model=model, tokenizer=tokenizer)
+        return generate_reply(
+            packed, model=model, tokenizer=tokenizer, tools=TOOL_SCHEMAS, raw=True
+        )
 
     return _chat

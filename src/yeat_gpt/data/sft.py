@@ -221,12 +221,137 @@ def build_multiturn_rows(*, system: str, rng: random.Random, limit: int = 160) -
             messages.append({"role": "assistant", "content": rng.choice(replies)})
         rows.append(
             {
-                "source": "template",
+                "source": "multiturn",
                 "variant": "multiturn",
                 "messages": messages,
             }
         )
     return rows
+
+
+def _tool_messages(
+    system: str,
+    user: str,
+    name: str,
+    arguments: dict,
+    result: str,
+    final: str,
+) -> list[dict]:
+    return [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {"type": "function", "function": {"name": name, "arguments": arguments}}
+            ],
+        },
+        {"role": "tool", "name": name, "content": result},
+        {"role": "assistant", "content": final},
+    ]
+
+
+_MEMORY_SAVES = (
+    ("my name is Rory. remember that.", "their name is Rory", "rory. aight. i got that."),
+    ("call me Clay", "their name is Clay", "clay. bet. i'll keep that."),
+    ("i'm from Indy", "they are from Indy", "indy. okay. heard."),
+    ("remember that i like night drives", "they like night drives", "night drives. yeah. locked."),
+    ("i live in Atlanta", "they live in Atlanta", "atlanta. aight. i got you."),
+)
+_MEMORY_RECALLS = (
+    ("you remember me?", "their name is Rory", "rory. yeah. you told me."),
+    ("what's my name", "their name is Clay", "clay. i kept that."),
+    ("where am i from", "they are from Indy", "indy. you said that already."),
+    ("you remember me?", "No saved facts.", "ion know you like that yet. say a name."),
+)
+_WEB_FACTS = (
+    (
+        "what's the latest yeat album?",
+        "latest yeat album",
+        "Public pages list the newest Yeat album by title and year.",
+        "new tape out. i don't keep the whole list in my head. what.",
+    ),
+    (
+        "when is the tour?",
+        "yeat tour dates",
+        "Tour pages list upcoming Yeat dates, and those dates move.",
+        "dates move. i ain't the calendar. they posted some.",
+    ),
+    (
+        "when was 2093 released?",
+        "yeat 2093 release",
+        "2093 is a Yeat album with a public release date.",
+        "2093 been out. you already know that tape.",
+    ),
+    (
+        "look up yeat news",
+        "yeat news",
+        "Recent public posts mention new music and shows.",
+        "they talking. some new stuff moving. i seen the noise.",
+    ),
+)
+
+
+def _tool_row(system: str, user: str, name: str, arguments: dict, result: str, final: str) -> dict:
+    return {
+        "source": "tool",
+        "messages": _tool_messages(system, user, name, arguments, result, final),
+    }
+
+
+def build_tool_rows(
+    songs: list[dict],
+    *,
+    system: str,
+    rng: random.Random,
+    limit: int = 240,
+) -> list[dict]:
+    """Teach the model to choose lyric, search, and memory tools."""
+    from yeat_gpt.data.rewrite import CONTINUATION_USERS
+    from yeat_gpt.lyrics import song_lines
+    from yeat_gpt.tools import run_tool
+
+    openings: list[str] = []
+    for song in songs:
+        for line in song_lines(song):
+            words = line.split()
+            if len(words) >= 4:
+                openings.append(" ".join(words[:3]))
+    rows: list[dict] = []
+    lyric_target = max(limit // 2, 1)
+    attempts = 0
+    while openings and len(rows) < lyric_target and attempts < lyric_target * 8:
+        attempts += 1
+        user = rng.choice(openings) if rng.random() < 0.7 else rng.choice(CONTINUATION_USERS)
+        result = run_tool("lyric_search", {"query": user}, songs=songs)
+        if not result or result == "No matching lyric lines.":
+            continue
+        rows.append(_tool_row(system, user, "lyric_search", {"query": user}, result, result))
+    while len(rows) < limit:
+        kind = rng.randrange(3)
+        if kind == 0:
+            user, fact, reply = rng.choice(_MEMORY_SAVES)
+            rows.append(
+                _tool_row(
+                    system,
+                    user,
+                    "memory_save",
+                    {"fact": fact},
+                    f"Saved: {fact}",
+                    reply,
+                )
+            )
+        elif kind == 1:
+            user, result, reply = rng.choice(_MEMORY_RECALLS)
+            rows.append(_tool_row(system, user, "memory_recall", {}, result, reply))
+        else:
+            user, query, snippet, reply = rng.choice(_WEB_FACTS)
+            rows.append(
+                _tool_row(system, user, "web_search", {"query": query}, snippet, reply)
+            )
+    rng.shuffle(rows)
+    return rows[:limit]
 
 
 def build_stay_rows(*, system: str, rng: random.Random, limit: int = 80) -> list[dict]:
@@ -276,6 +401,27 @@ def rows_from_rewrites(rewrites: list[dict], batch_rows: list[dict], system: str
     return out
 
 
+def _keep_yeat_rows(yeat: list[dict], n_yeat: int, rng: random.Random) -> list[dict]:
+    """Keep tool, memory-style, and multi-turn rows when the mix has to shrink."""
+    if n_yeat >= len(yeat):
+        return yeat
+    reserved_sources = {"tool", "stay", "multiturn"}
+    reserved = [row for row in yeat if row.get("source") in reserved_sources]
+    rest = [row for row in yeat if row.get("source") not in reserved_sources]
+    rng.shuffle(reserved)
+    rng.shuffle(rest)
+    if len(reserved) >= n_yeat:
+        return reserved[:n_yeat]
+    continued = [row for row in rest if row.get("source") == "continuation"]
+    other = [row for row in rest if row.get("source") != "continuation"]
+    want_cont = min(len(continued), max(round(n_yeat * 0.15), 0))
+    kept = reserved + continued[:want_cont]
+    room = n_yeat - len(kept)
+    fill = other + continued[want_cont:]
+    rng.shuffle(fill)
+    return kept + fill[:room]
+
+
 def mix_rows(
     yeat_rows: list[dict],
     general_pairs: list[dict],
@@ -298,7 +444,7 @@ def mix_rows(
     if len(general) < max(n_other, 1):
         n_other = len(general)
         n_yeat = min(len(yeat), round(n_other * 60 / 40))
-        yeat = yeat[:n_yeat]
+        yeat = _keep_yeat_rows(yeat, n_yeat, rng)
     else:
         n_other = max(n_other, 1)
         general = general[:n_other]
@@ -418,7 +564,10 @@ def run_check(
             songs = []
         if isinstance(songs, list) and songs:
             corpus = corpus_lines_from_catalog(songs)
-    return assess_rows(rows, corpus)
+    problems = assess_rows(rows, corpus)
+    if len(rows) >= 200 and not any(row.get("source") == "tool" for row in rows):
+        problems.append("sft mix has no tool-choice rows; rebuild before training")
+    return problems
 
 
 def build_sft(
@@ -456,13 +605,15 @@ def build_sft(
     continuations = build_continuation_rows(songs, limit=n_cont, rng=rng, system=persona)
     stay_rows = build_stay_rows(system=persona, rng=rng, limit=80)
     multiturn_rows = build_multiturn_rows(system=persona, rng=rng, limit=160)
-    yeat_rows = base + continuations + stay_rows + multiturn_rows
+    tool_rows = build_tool_rows(songs, system=persona, rng=rng, limit=240)
+    yeat_rows = base + continuations + stay_rows + multiturn_rows + tool_rows
     stats = {
         "templates": len(templates),
         "rewrites": len(rewrite_rows),
         "continuations": len(continuations),
         "stay": len(stay_rows),
         "multiturn": len(multiturn_rows),
+        "tool": len(tool_rows),
         "rewrite_batch": len(batch),
         "sft": 0,
     }

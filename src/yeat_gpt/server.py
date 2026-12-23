@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 
 from yeat_gpt.agent import run_turn
 from yeat_gpt.config import PROJECT_ROOT
+from yeat_gpt.lyrics import load_songs
 from yeat_gpt.prompts import load_system_prompt
 
 WEB_DIR = PROJECT_ROOT / "web"
@@ -17,7 +18,7 @@ MAX_MESSAGE = 500
 class ChatApp:
     def __init__(self, backend=None, songs: list[dict] | None = None) -> None:
         self.backend = backend
-        self.songs = songs
+        self.songs = songs if songs is not None else load_songs()
         self.system = load_system_prompt()
         self.sessions: dict[str, list[dict]] = {}
 
