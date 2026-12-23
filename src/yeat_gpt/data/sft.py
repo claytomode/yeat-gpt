@@ -209,6 +209,26 @@ STAY_PAIRS: tuple[tuple[str, str], ...] = (
 )
 
 
+def build_multiturn_rows(*, system: str, rng: random.Random, limit: int = 160) -> list[dict]:
+    """Several chat turns in one row so training sees a real conversation."""
+    rows: list[dict] = []
+    intents = list(CHAT_INTENTS)
+    while len(rows) < limit:
+        messages = [{"role": "system", "content": system}]
+        for _ in range(rng.randint(3, 6)):
+            user, replies = rng.choice(intents)
+            messages.append({"role": "user", "content": user})
+            messages.append({"role": "assistant", "content": rng.choice(replies)})
+        rows.append(
+            {
+                "source": "template",
+                "variant": "multiturn",
+                "messages": messages,
+            }
+        )
+    return rows
+
+
 def build_stay_rows(*, system: str, rng: random.Random, limit: int = 80) -> list[dict]:
     rows: list[dict] = []
     while len(rows) < limit:
@@ -435,12 +455,14 @@ def build_sft(
         n_cont = round(len(base) * continuation_fraction / (1 - continuation_fraction))
     continuations = build_continuation_rows(songs, limit=n_cont, rng=rng, system=persona)
     stay_rows = build_stay_rows(system=persona, rng=rng, limit=80)
-    yeat_rows = base + continuations + stay_rows
+    multiturn_rows = build_multiturn_rows(system=persona, rng=rng, limit=160)
+    yeat_rows = base + continuations + stay_rows + multiturn_rows
     stats = {
         "templates": len(templates),
         "rewrites": len(rewrite_rows),
         "continuations": len(continuations),
         "stay": len(stay_rows),
+        "multiturn": len(multiturn_rows),
         "rewrite_batch": len(batch),
         "sft": 0,
     }

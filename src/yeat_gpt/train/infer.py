@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from yeat_gpt.config import LORA_DIR
+from yeat_gpt.config import CHAT_MAX_NEW_TOKENS, CHAT_MAX_SEQ, LORA_DIR
 from yeat_gpt.eval_score import clean_reply
 from yeat_gpt.prompts import load_system_prompt
 
@@ -28,7 +28,7 @@ def load_adapter(adapter_dir: str | Path | None = None):
         ) from exc
     model, tokenizer = FastLanguageModel.from_pretrained(
         model_name=str(path),
-        max_seq_length=1024,
+        max_seq_length=CHAT_MAX_SEQ,
         load_in_4bit=True,
         dtype=None,
     )
@@ -45,12 +45,38 @@ def latin_share(text: str) -> float:
     return good / len(letters)
 
 
+def trim_messages(messages: list[dict], tokenizer, budget: int) -> list[dict]:
+    """Keep the system prompt and the newest turns that fit in the context window."""
+    if not messages:
+        return messages
+    system = messages[0] if messages[0].get("role") == "system" else None
+    rest = messages[1:] if system else list(messages)
+    kept: list[dict] = []
+    for message in reversed(rest):
+        candidate = ([system] if system else []) + [message, *kept]
+        try:
+            text = tokenizer.apply_chat_template(
+                candidate, tokenize=False, add_generation_prompt=True, enable_thinking=False
+            )
+        except TypeError:
+            text = tokenizer.apply_chat_template(
+                candidate, tokenize=False, add_generation_prompt=True
+            )
+        length = len(tokenizer(text, add_special_tokens=False)["input_ids"])
+        if length > budget and kept:
+            break
+        kept.insert(0, message)
+    while kept and kept[0].get("role") != "user":
+        kept.pop(0)
+    return ([system] if system else []) + kept
+
+
 def generate_reply(
     messages: list[dict],
     *,
     model,
     tokenizer,
-    max_new_tokens: int = 180,
+    max_new_tokens: int = CHAT_MAX_NEW_TOKENS,
 ) -> str:
     template_kwargs = {
         "tokenize": False,
@@ -62,6 +88,16 @@ def generate_reply(
         )
     except TypeError:
         prompt = tokenizer.apply_chat_template(messages, **template_kwargs)
+    prompt_ids = tokenizer(prompt, add_special_tokens=False)["input_ids"]
+    budget = CHAT_MAX_SEQ - max_new_tokens
+    if len(prompt_ids) > budget:
+        messages = trim_messages(messages, tokenizer, budget)
+        try:
+            prompt = tokenizer.apply_chat_template(
+                messages, enable_thinking=False, **template_kwargs
+            )
+        except TypeError:
+            prompt = tokenizer.apply_chat_template(messages, **template_kwargs)
     inputs = tokenizer(prompt, return_tensors="pt")
     device = getattr(model, "device", None)
     if device is not None:

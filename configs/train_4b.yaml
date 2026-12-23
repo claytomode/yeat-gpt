@@ -1,6 +1,6 @@
-# Free Colab T4 default. 1024 keeps QLoRA inside 16GB without paid GPUs.
+# Free Colab T4 default. 8192 fit a QLoRA step with room left on 16GB.
 base_model: unsloth/Qwen3-4B-Instruct-2507
-max_seq_length: 1024
+max_seq_length: 8192
 lora_r: 32
 lora_alpha: 32
 lora_dropout: 0
