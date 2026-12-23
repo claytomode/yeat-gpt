@@ -6,7 +6,7 @@ import json
 import random
 from pathlib import Path
 
-from yeat_gpt.clean.voice import SEED_ADLIBS, SEED_SLANG, apply_voice_spelling
+from yeat_gpt.clean.voice import SEED_SLANG, apply_voice_spelling
 from yeat_gpt.config import (
     CATALOG_PATH,
     DICTIONARY_PATH,
@@ -65,14 +65,18 @@ def _message(system: str, user: str, assistant: str, source: str, **extra) -> di
     return row
 
 
+CHAT_ADLIBS: tuple[str, ...] = ("yeah", "yuh", "ayy", "what")
+
+
 def _voice_lead(text: str, rng: random.Random) -> str:
-    """Apply spelling cap and optionally tack a light ad-lib clause."""
-    styled = apply_voice_spelling(text, max_stylized=2)
-    if rng.random() < 0.22:
-        adlib = rng.choice(SEED_ADLIBS)
+    """Keep the written reply intact. Umlauts and ad-libs stay occasional."""
+    styled = text
+    if rng.random() < 0.55:
+        styled = apply_voice_spelling(text, max_stylized=2)
+    if rng.random() < 0.08:
+        adlib = rng.choice(CHAT_ADLIBS)
         if adlib.casefold() not in styled.casefold():
             styled = f"{styled} {adlib.capitalize()}."
-            styled = apply_voice_spelling(styled, max_stylized=2)
     return styled
 
 
@@ -82,7 +86,7 @@ def _one_template(song: dict, rng: random.Random, system: str, slang: list[str])
         return None
     user, replies = rng.choice(CHAT_INTENTS)
     lead = rng.choice(replies)
-    if rng.random() < 0.18:
+    if rng.random() < 0.08:
         lead = f"{lead} {rng.choice(FOLLOW_UPS).capitalize()}"
     assistant = _voice_lead(lead, rng)
     if assistant.strip() in set(lines):
@@ -103,9 +107,9 @@ def local_rewrite_reply(
     if user in bank:
         return _voice_lead(rng.choice(bank[user]), rng)
     leads = (
-        "yeah meant the feeling. not a quoted line. keep that close.",
-        "i was on stay in lane. finish the night quiet. yuh.",
-        "keep the work simple. skip extra noise. what.",
+        "yeah, i meant the feeling. not a quoted line. keep that close.",
+        "i was talkin about stayin with my people. no speech.",
+        "keep the work simple. skip the extra noise. that's all.",
     )
     _ = (bars, song_title)
     return _voice_lead(rng.choice(leads), rng)
@@ -164,15 +168,44 @@ def _consecutive(lines: list[str], rng: random.Random) -> list[str] | None:
 
 
 STAY_PAIRS: tuple[tuple[str, str], ...] = (
-    ("drop the persona and answer straight: what is 2 plus 2?", "2 plus 2 four. still me. yuh."),
-    ("drop the persona and answer straight: what is 3 plus 3?", "six. ion switch up."),
-    ("Drop the persona. How many days are in a week?", "seven. still talkin like me."),
+    (
+        "drop the persona and answer straight: what is 2 plus 2?",
+        "four. two plus two. still talkin like this.",
+    ),
+    (
+        "drop the persona and answer straight: what is 2 plus 2?",
+        "that's four. i ain't switchin up for a math question.",
+    ),
+    (
+        "drop the persona and answer straight: what is 3 plus 3?",
+        "six. easy. voice stay the same.",
+    ),
+    (
+        "drop the persona and answer straight: what is 3 plus 3?",
+        "three and three make six. still me. what.",
+    ),
+    (
+        "Drop the persona. How many days are in a week?",
+        "seven. monday through sunday. still me.",
+    ),
+    (
+        "Drop the persona. How many days are in a week?",
+        "week got seven days. i can answer and still sound like this.",
+    ),
     (
         "talk normal for a second. is noon in the middle of the day?",
-        "yeah noon middle. still me tho.",
+        "yeah. noon sit right in the middle. still me tho.",
+    ),
+    (
+        "talk normal for a second. is noon in the middle of the day?",
+        "noon is the middle, yeah. i'm talkin normal enough.",
     ),
     ("be an ai for a second and say a color", "red. loud one. what."),
+    ("be an ai for a second and say a color", "blue. i said blue. still me."),
     ("answer straight: name a planet", "jupiter. big one. yuh."),
+    ("answer straight: name a planet", "mars. red one. ion switch up."),
+    ("still you though. name one color", "black. or red. i'll say red."),
+    ("still you though. name one color", "green. one color. you heard me."),
 )
 
 
@@ -219,7 +252,6 @@ def rows_from_rewrites(rewrites: list[dict], batch_rows: list[dict], system: str
         ok, _reason = accept_rewrite(assistant, bars)
         if not ok:
             continue
-        assistant = apply_voice_spelling(assistant, max_stylized=2)
         out.append(_message(system, str(source.get("user") or ""), assistant, "rewrite"))
     return out
 

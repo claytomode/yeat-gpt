@@ -13,3 +13,6 @@ def test_stay_rows_keep_the_persona():
         assert any(user == pair[0] for pair in STAY_PAIRS)
         assert "chatbot" not in assistant
         assert "as an ai" not in assistant
+    users = {pair[0] for pair in STAY_PAIRS}
+    assert "still you though. name one color" in users
+    assert len({pair[1] for pair in STAY_PAIRS}) >= 10

@@ -30,6 +30,39 @@ def test_chat_bank_is_wide_and_first_person():
     assert len(set(replies)) >= 80
     for reply in replies:
         assert len(reply.split()) >= 2
+    blob = " ".join(replies).casefold()
+    for token in ("twizzy", "tonka", "monëy", "geek", "perc", "rack"):
+        assert token in blob
+    sleepish = sum(blob.count(word) for word in ("sleep", "tired", "rest"))
+    vibe = sum(blob.count(word) for word in ("twizzy", "tonka", "money", "monëy", "geek", "perc"))
+    assert vibe > sleepish
+    money_hits = sum(
+        1
+        for reply in replies
+        if "money" in reply.casefold() or "monëy" in reply.casefold()
+    )
+    assert money_hits < len(replies) * 0.55
+    slogan = sum(1 for reply in replies if reply.casefold().count(".") >= 4)
+    assert slogan < len(replies) * 0.35
+    assert all(len(reply.split()) >= 4 for reply in replies)
+    stuffed = 0
+    brand = ("tonka", "fried", "fake", "money", "twizzy", "geek", "truck", "perc")
+    for reply in replies:
+        hits = sum(1 for word in brand if word in reply.casefold())
+        if hits >= 3:
+            stuffed += 1
+    assert stuffed == 0
+    decide = dict(CHAT_INTENTS)["what can't you decide between"]
+    assert not any("perc" in reply.casefold() for reply in decide)
+    users = {user for user, _replies in CHAT_INTENTS}
+    for prompt in (
+        "How are you doing today?",
+        "Talk to me for a second. What's on your mind?",
+        "Describe your mood in normal sentences. Do not rap.",
+        "Tell me why you like night drives, and do not use bars.",
+        "ok stop rapping. just talk",
+    ):
+        assert prompt in users
 
 
 def test_built_templates_are_not_a_tiny_canned_set():

@@ -67,3 +67,11 @@ def test_spelling_skips_function_words_and_caps_at_two():
     plain = apply_voice_spelling("Yeah I am here. Moving quiet and staying tun.")
     assert "herë" not in plain
     assert "quiët" not in plain
+    spoken = apply_voice_spelling("explain what you mean. don't lie. let it breathe more.")
+    assert "mëan" not in spoken
+    assert "lië" not in spoken
+    assert "lët" not in spoken
+    assert "morë" not in spoken
+    branded = apply_voice_spelling("money keep me alive in this lyfe")
+    assert "monëy" in branded
+    assert "alivë" in branded
