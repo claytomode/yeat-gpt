@@ -68,7 +68,7 @@ def _message(system: str, user: str, assistant: str, source: str, **extra) -> di
 def _voice_lead(text: str, rng: random.Random) -> str:
     """Apply spelling cap and optionally tack a light ad-lib clause."""
     styled = apply_voice_spelling(text, max_stylized=2)
-    if rng.random() < 0.22:
+    if rng.random() < 0.08:
         adlib = rng.choice(SEED_ADLIBS)
         if adlib.casefold() not in styled.casefold():
             styled = f"{styled} {adlib.capitalize()}."
@@ -82,7 +82,7 @@ def _one_template(song: dict, rng: random.Random, system: str, slang: list[str])
         return None
     user, replies = rng.choice(CHAT_INTENTS)
     lead = rng.choice(replies)
-    if rng.random() < 0.18:
+    if rng.random() < 0.08:
         lead = f"{lead} {rng.choice(FOLLOW_UPS).capitalize()}"
     assistant = _voice_lead(lead, rng)
     if assistant.strip() in set(lines):

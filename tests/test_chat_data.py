@@ -36,6 +36,15 @@ def test_chat_bank_is_wide_and_first_person():
     sleepish = sum(blob.count(word) for word in ("sleep", "tired", "rest"))
     vibe = sum(blob.count(word) for word in ("twizzy", "tonka", "money", "monëy", "geek", "perc"))
     assert vibe > sleepish
+    money_hits = sum(
+        1
+        for reply in replies
+        if "money" in reply.casefold() or "monëy" in reply.casefold()
+    )
+    assert money_hits < len(replies) * 0.55
+    slogan = sum(1 for reply in replies if reply.casefold().count(".") >= 4)
+    assert slogan < len(replies) * 0.35
+    assert all(len(reply.split()) >= 4 for reply in replies)
 
 
 def test_built_templates_are_not_a_tiny_canned_set():
