@@ -104,7 +104,7 @@ def local_rewrite_reply(
         return _voice_lead(rng.choice(bank[user]), rng)
     leads = (
         "yeah meant the feeling. not a quoted line. keep that close.",
-        "i was on stay in lane. finish the night quiet. yuh.",
+        "i was on get money same gang. no fake. yuh.",
         "keep the work simple. skip extra noise. what.",
     )
     _ = (bars, song_title)

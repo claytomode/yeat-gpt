@@ -30,6 +30,12 @@ def test_chat_bank_is_wide_and_first_person():
     assert len(set(replies)) >= 80
     for reply in replies:
         assert len(reply.split()) >= 2
+    blob = " ".join(replies).casefold()
+    for token in ("twizzy", "tonka", "monëy", "geek", "perc", "rack"):
+        assert token in blob
+    sleepish = sum(blob.count(word) for word in ("sleep", "tired", "rest"))
+    vibe = sum(blob.count(word) for word in ("twizzy", "tonka", "money", "monëy", "geek", "perc"))
+    assert vibe > sleepish
 
 
 def test_built_templates_are_not_a_tiny_canned_set():
