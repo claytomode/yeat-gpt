@@ -15,8 +15,9 @@ MAX_MESSAGE = 500
 
 
 class ChatApp:
-    def __init__(self, backend=None) -> None:
+    def __init__(self, backend=None, songs: list[dict] | None = None) -> None:
         self.backend = backend
+        self.songs = songs
         self.system = load_system_prompt()
         self.sessions: dict[str, list[dict]] = {}
 
@@ -40,7 +41,7 @@ class ChatApp:
             return self.backend(messages)
 
         try:
-            answer = run_turn(text, history, backend)
+            answer = run_turn(text, history, backend, songs=self.songs)
         except RuntimeError:
             history.pop()
             raise

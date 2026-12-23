@@ -14,6 +14,7 @@ SONGS = [
                 "the blue lamp hums on the desk tonight",
                 "I count the quiet cars along the block",
                 "a paper cup is warm inside my hand",
+                "i can't decide if the lamp stays on",
                 "couldn't decide on the Perc or the X",
             ]
         ),
@@ -62,7 +63,7 @@ def test_web_search_only_for_factual_asks():
 
 
 def test_chat_app_returns_catalog_lines_without_a_model(tmp_path: Path):
-    app = ChatApp(backend=None)
+    app = ChatApp(backend=None, songs=SONGS)
     result = app.reply("s1", "i can't decide")
     assert result["source"] == "lyrics"
     assert "Perc" in result["reply"] or "decide" in result["reply"].casefold()
