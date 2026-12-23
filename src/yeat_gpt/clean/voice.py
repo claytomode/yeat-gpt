@@ -161,25 +161,13 @@ def _preferred_spellings() -> dict[str, str]:
 
     for word in SEED_SLANG:
         remember(word, invent_e=False)
-    for word in ("lyfe", "alive", "money", "lyfestyle", "geek"):
+    # Chat umlauts stay on the brand words. Mined title tokens like Mëan,
+    # lië, lët, and morë are real Yeat titles, but dropping them into a
+    # spoken reply reads like a typo.
+    for word in ("lyfe", "alive", "money", "lyfestyle", "geek", "heavy"):
         remember(word, invent_e=True)
-    for word in ("lyfë", "alivë", "monëy", "lyfestylë", "gëek"):
+    for word in ("lyfë", "alivë", "monëy", "lyfestylë", "gëek", "hëavy"):
         remember(word)
-    try:
-        import json
-
-        from yeat_gpt.config import DICTIONARY_PATH
-
-        if DICTIONARY_PATH.is_file():
-            payload = json.loads(DICTIONARY_PATH.read_text(encoding="utf-8"))
-            for tok in payload.get("stylized_title_tokens") or []:
-                remember(str(tok))
-            for tok in payload.get("slang") or []:
-                tok_s = str(tok)
-                if any(ord(c) > 127 for c in tok_s):
-                    remember(tok_s)
-    except Exception:
-        pass
     return preferred
 
 
