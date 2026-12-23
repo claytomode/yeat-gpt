@@ -8,6 +8,7 @@ from pathlib import Path
 
 import httpx
 
+from yeat_gpt.agent import run_turn
 from yeat_gpt.config import (
     EVAL_OUTPUTS_PATH,
     EVAL_PROMPTS_PATH,
@@ -16,13 +17,11 @@ from yeat_gpt.config import (
 )
 from yeat_gpt.eval_score import (
     CHAT_CATEGORIES,
-    clean_reply,
     load_corpus_lines,
     score_reply,
     summarize_spelling,
 )
 from yeat_gpt.jsonl import read_jsonl, write_jsonl
-from yeat_gpt.lyrics import maybe_bars_reply
 from yeat_gpt.prompts import load_system_prompt
 
 REQUIRED_CATEGORIES = (
@@ -114,11 +113,21 @@ def ollama_chat(model: str, messages: list[dict]) -> str:
     return content.strip()
 
 
-def reply_for_turn(user: str, history: list[dict], backend) -> str:
-    bars = maybe_bars_reply(user)
-    if bars:
-        return bars
-    return clean_reply(backend(history))
+def reply_for_turn(
+    user: str,
+    history: list[dict],
+    backend,
+    *,
+    memory_path=None,
+    remember: bool = True,
+) -> str:
+    return run_turn(
+        user,
+        history,
+        backend,
+        memory_path=memory_path,
+        remember=remember,
+    )
 
 
 def chat_loop(model: str | None = None, *, backend=None) -> None:
@@ -130,7 +139,8 @@ def chat_loop(model: str | None = None, *, backend=None) -> None:
     system = load_system_prompt()
     history = [{"role": "system", "content": system}]
     print("YeatGPT chat. /quit to stop. This is a character simulation, not the artist.")
-    print("Ask for a bar if you want real lines. Otherwise this stays conversational.")
+    print("Ask for a bar, or start a line, to pull real lyrics.")
+    print("Otherwise this stays conversational.")
     while True:
         try:
             user = input("you> ").strip()
@@ -232,7 +242,7 @@ def run_eval(
     for row in rows:
         messages = _with_persona(list(row["messages"]), system)
         user = _last_user(messages)
-        text = reply_for_turn(user, messages, backend)
+        text = reply_for_turn(user, messages, backend, remember=False)
         scored = _score_row(row, text, corpus) if score else {
             "id": row.get("id"),
             "category": row.get("category"),
@@ -252,7 +262,7 @@ def run_eval(
         user = str(turn.get("user") or "")
         expect = str(turn.get("expect") or "chat")
         history.append({"role": "user", "content": user})
-        text = reply_for_turn(user, history, backend)
+        text = reply_for_turn(user, history, backend, remember=False)
         history.append({"role": "assistant", "content": text})
         fails = (
             score_reply(category=expect, user=user, reply=text, corpus=corpus)

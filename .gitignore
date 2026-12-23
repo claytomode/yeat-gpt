@@ -13,6 +13,7 @@ wheels/
 data/raw/
 data/processed/
 data/general/
+data/memory/
 data/seed/
 artifacts/
 

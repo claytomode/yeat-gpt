@@ -60,7 +60,7 @@ After training, either:
 - Chat on the Colab GPU: `uv run yeat-gpt chat --adapter artifacts/yeat-gpt-lora`
 - Or export GGUF later and use Ollama: `uv run yeat-gpt chat --ollama yeat-gpt`
 
-Ask for a bar to pull real consecutive lines from the catalog. Other turns go to the model.
+Chat runs as a small agent with tools. A bar ask, or a lyric opening such as `i can't decide`, returns real catalog lines. Other turns go to the model. If you tell it your name or say `remember that ...`, it stores that on this machine and can use it on later turns. Memory lives in `data/memory/user.json` and is not committed.
 
 Before you trust it:
 

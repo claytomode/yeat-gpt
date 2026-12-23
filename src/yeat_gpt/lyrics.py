@@ -86,3 +86,90 @@ def maybe_bars_reply(user: str, **kwargs) -> str | None:
     if not user_asked_for_bars(user):
         return None
     return lookup_bars(user, **kwargs)
+
+
+_FOLD_DECIDE = (
+    ("couldn't", "cant"),
+    ("couldnt", "cant"),
+    ("can't", "cant"),
+    ("cannot", "cant"),
+)
+_STOP = frozenset(
+    "a i the to of and or on in my me you it is im i'm am do just".split()
+)
+
+
+def normalize_lyric(text: str) -> str:
+    folded = text.casefold().replace("'", "").replace("'", "").replace("'", "")
+    for src, dst in _FOLD_DECIDE:
+        folded = folded.replace(src, dst)
+    folded = re.sub(r"[^a-z0-9ë\s]", " ", folded)
+    return " ".join(folded.split())
+
+
+def _content_tokens(text: str) -> list[str]:
+    return [tok for tok in normalize_lyric(text).split() if tok not in _STOP and len(tok) >= 3]
+
+
+def _looks_like_question(text: str) -> bool:
+    low = text.strip().casefold()
+    if low.endswith("?"):
+        return True
+    return bool(
+        re.match(
+            r"^(what|why|how|who|where|when|can you|do you|are you|you good)\b",
+            low,
+        )
+    )
+
+
+def match_lyric_stem(
+    query: str,
+    *,
+    catalog_path: Path | None = None,
+    songs: list[dict] | None = None,
+    limit: int = 4,
+) -> str | None:
+    """Return real catalog lines when the user starts or quotes a lyric.
+
+    Ordinary questions stay chat. A short stem such as "i can't decide"
+    matches lines that use the same content words, including "couldn't decide".
+    """
+    phrase = normalize_lyric(query)
+    content = _content_tokens(query)
+    if len(phrase) < 8 or len(content) < 2:
+        return None
+    catalog = songs if songs is not None else load_songs(catalog_path)
+    phrase_hits: list[str] = []
+    token_hits: list[str] = []
+    seen: set[str] = set()
+    for song in catalog:
+        for line in song_lines(song):
+            key = normalize_lyric(line)
+            if not key or key in seen:
+                continue
+            if phrase in key:
+                seen.add(key)
+                phrase_hits.append(line)
+                continue
+            line_tokens = set(key.split())
+            if content and all(tok in line_tokens for tok in content):
+                seen.add(key)
+                token_hits.append(line)
+    if _looks_like_question(query) and not phrase_hits:
+        return None
+    hits = phrase_hits + [line for line in token_hits if line not in phrase_hits]
+    if not hits:
+        return None
+    hits.sort(key=_stem_rank)
+    return "\n".join(hits[:limit])
+
+
+def _stem_rank(line: str) -> tuple[int, str]:
+    low = normalize_lyric(line)
+    score = 0
+    if "decide" in low and any(word in low.split() for word in ("perc", "percs", "oxy", "drank")):
+        score -= 2
+    if "decide" in low and " x" in f" {low}":
+        score -= 2
+    return (score, low)
