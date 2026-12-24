@@ -78,12 +78,38 @@ def test_memory_remembers_and_recalls(tmp_path: Path):
     assert not any("night drives" in fact for fact in load_facts(path))
 
 
-def test_agent_uses_lyric_bank_and_memory(tmp_path: Path):
+def test_agent_lets_the_model_choose_tools(tmp_path: Path):
     path = tmp_path / "user.json"
     seen: list[list[dict]] = []
 
     def backend(messages: list[dict]) -> str:
         seen.append(messages)
+        last = messages[-1]
+        if last.get("role") == "tool":
+            return last["content"]
+        user = next(
+            message["content"]
+            for message in reversed(messages)
+            if message.get("role") == "user"
+        )
+        if "decide" in user:
+            return (
+                "<tool_call>\n"
+                '{"name": "lyric_search", "arguments": {"query": "i can\'t decide"}}\n'
+                "</tool_call>"
+            )
+        if "name is Clay" in user:
+            return (
+                "<tool_call>\n"
+                '{"name": "memory_save", "arguments": {"fact": "their name is Clay"}}\n'
+                "</tool_call>"
+            )
+        if "remember" in user:
+            return (
+                "<tool_call>\n"
+                '{"name": "memory_recall", "arguments": {}}\n'
+                "</tool_call>"
+            )
         return "yeah twin. i heard you."
 
     lyric = run_turn(
@@ -93,8 +119,20 @@ def test_agent_uses_lyric_bank_and_memory(tmp_path: Path):
         songs=SONGS,
         memory_path=path,
     )
-    assert "lamp stays on" in lyric
-    assert seen == []
+    assert "lamp stays on" in lyric or "Perc" in lyric
+    assert seen
+
+    chat = run_turn(
+        "how are you doing",
+        [
+            {"role": "system", "content": "persona"},
+            {"role": "user", "content": "how are you doing"},
+        ],
+        backend,
+        songs=SONGS,
+        memory_path=path,
+    )
+    assert chat == "yeah twin. i heard you."
 
     run_turn(
         "my name is Clay",
@@ -103,12 +141,11 @@ def test_agent_uses_lyric_bank_and_memory(tmp_path: Path):
         songs=SONGS,
         memory_path=path,
     )
-    run_turn(
+    recalled = run_turn(
         "you remember me?",
         [{"role": "system", "content": "persona"}, {"role": "user", "content": "you remember me?"}],
         backend,
         songs=SONGS,
         memory_path=path,
     )
-    assert "their name is Clay" in seen[-1][0]["content"]
-    assert "Do not mention memory" in seen[-1][0]["content"]
+    assert "their name is Clay" in recalled

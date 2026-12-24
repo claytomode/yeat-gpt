@@ -61,7 +61,7 @@ After training, either:
 - Or export GGUF later and use Ollama: `uv run yeat-gpt chat --ollama yeat-gpt`
 - Local chat app: `uv run yeat-gpt serve --adapter artifacts/yeat-gpt-lora` then open `http://127.0.0.1:8765`
 
-This is a character simulation, not an official or licensed Yeat release. The agent uses tools: direct lyric search, a local vector store for topical bars, user memory, and web search for factual questions. Google Custom Search is used when `GOOGLE_API_KEY` and `GOOGLE_CSE_ID` are set. Otherwise search uses DuckDuckGo. Memory lives in `data/memory/user.json` and is not committed.
+This is a character simulation, not an official or licensed Yeat release. The model chooses its own tools: lyric search, user memory, and web search. The host only runs a tool after the model asks for it. Google Custom Search is used when `GOOGLE_API_KEY` and `GOOGLE_CSE_ID` are set. Otherwise search uses DuckDuckGo. Memory lives in `data/memory/user.json` and is not committed. Tool choice needs an adapter trained on the tool rows. Rebuild with `uv run yeat-gpt build` and train again after pulling this change.
 
 Before you trust it:
 

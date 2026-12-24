@@ -121,8 +121,9 @@ def build(
         _fail(str(exc))
     typer.echo(
         f"templates={stats['templates']} rewrites={stats['rewrites']} "
-        f"continuations={stats['continuations']} rewrite_batch={stats['rewrite_batch']} "
-        f"sft={stats['sft']}"
+        f"continuations={stats['continuations']} stay={stats.get('stay', 0)} "
+        f"multiturn={stats.get('multiturn', 0)} tool={stats.get('tool', 0)} "
+        f"rewrite_batch={stats['rewrite_batch']} sft={stats['sft']}"
     )
 
 

@@ -37,10 +37,19 @@ def _explicit_params(fn) -> set[str]:
 
 
 def _apply_template(tokenizer, messages: list[dict]) -> str:
+    from yeat_gpt.config import GENERAL_SYSTEM
+    from yeat_gpt.tools import TOOL_SCHEMAS
+
     kwargs = {"tokenize": False, "add_generation_prompt": False}
+    system = str((messages[0] if messages else {}).get("content") or "")
+    if system and system != GENERAL_SYSTEM:
+        kwargs["tools"] = TOOL_SCHEMAS
     try:
         return tokenizer.apply_chat_template(messages, enable_thinking=False, **kwargs)
     except TypeError:
+        if "tools" in kwargs and any(message.get("tool_calls") for message in messages):
+            raise
+        kwargs.pop("tools", None)
         return tokenizer.apply_chat_template(messages, **kwargs)
 
 

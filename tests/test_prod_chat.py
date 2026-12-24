@@ -63,12 +63,23 @@ def test_web_search_only_for_factual_asks():
 
 
 def test_chat_app_returns_catalog_lines_without_a_model(tmp_path: Path):
-    app = ChatApp(backend=None, songs=SONGS)
+    def backend(messages: list[dict]) -> str:
+        last = messages[-1]
+        if last.get("role") == "tool":
+            return last["content"]
+        return (
+            "<tool_call>\n"
+            '{"name": "lyric_search", "arguments": {"query": "i can\'t decide"}}\n'
+            "</tool_call>"
+        )
+
+    app = ChatApp(backend=backend, songs=SONGS)
     result = app.reply("s1", "i can't decide")
     assert result["source"] == "lyrics"
     assert "Perc" in result["reply"] or "decide" in result["reply"].casefold()
+    app_plain = ChatApp(backend=None, songs=SONGS)
     try:
-        app.reply("s1", "how are you doing")
+        app_plain.reply("s2", "how are you doing")
     except RuntimeError as exc:
         assert "model backend" in str(exc)
     else:
